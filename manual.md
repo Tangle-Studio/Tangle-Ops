@@ -35,10 +35,10 @@ Tangle-Ops는 격자형 퍼즐 게임입니다. 녹색 유닛을 움직이면 �
 - 스킵: 실패 4회 또는 2분 30초 경과 시 SKIP 표시 (티어당 최대 3개, 핵심 스테이지는 스킵 불가)
 
 ## 진행 방식
-- 스테이지는 `levels.json` 순서대로 로드됩니다(난이도 구간 내에서 랜덤).
-- 캠페인은 총 118 스테이지이며, 마지막 클리어 후 처음으로 루프됩니다.
+- 처음 시작하면 수소, 헬륨, 리튬 순서로 플레이합니다. 이후에는 난이도 구간 안에서 순서가 섞입니다.
+- 캠페인은 총 119 스테이지이며, 마지막 클리어 후 처음으로 돌아갑니다.
 - JSON 로드 실패 시 랜덤 스테이지로 진행됩니다.
-- 스테이지 1에서는 튜토리얼 힌트가 로그에 표시됩니다.
+- 수소에서는 두 말에 표시된 화살표로 첫 이동 방향을 확인할 수 있습니다. 리튬에서는 파란 타일에 올라간 말이 한 칸 더 미끄러집니다.
 - 상단에 남은 이동 수 바가 표시됩니다.
 
 ## 특수 타일(있는 경우)
@@ -51,9 +51,6 @@ Tangle-Ops는 격자형 퍼즐 게임입니다. 녹색 유닛을 움직이면 �
 ## 팁
 - 녹색 유닛과 빨간 유닛을 동시에 계획하세요.
 - 가장자리로 빨간 유닛 위치를 조절하세요.
-
-## 저작권
-- 모든 권리는 Tangle-Studio에 있습니다.
 
 ---
 
@@ -93,10 +90,10 @@ units on their target frames at the same time.
 - Skip: appears after 4 fails or 2.5 minutes (max 3 per tier, core stages cannot be skipped)
 
 ## Stage Progression
-- Stages load from `levels.json` with random order inside each difficulty tier.
-- Campaign has 118 stages; after the final stage, the game loops back to the first.
+- A new game opens with Hydrogen, Helium, and Lithium in order. Later stages shuffle within each difficulty tier.
+- The campaign has 119 stages and loops back to the first after the final stage.
 - If JSON loading fails, the game uses random stages.
-- Stage 1 shows tutorial hints in the log.
+- In Hydrogen, arrows on both units preview the first move. In Lithium, a unit landing on blue slides one extra square.
 - A move limit bar appears at the top when active.
 
 ## Special Tiles (if present)
@@ -109,6 +106,3 @@ units on their target frames at the same time.
 ## Tips
 - Plan both units together, not just the green one.
 - Use the edges to control the red unit’s position.
-
-## Copyright
-- © Tangle-Studio. All rights reserved.

@@ -32,6 +32,7 @@
       "forbidden": [],
       "inversion": [],
       "name": "Element 1: H",
+      "prompt": "Swipe or use arrow keys. Match both colors to their frames.",
       "element": {
         "number": 1,
         "symbol": "H",
@@ -41,7 +42,7 @@
       },
       "hints": [
         "ELEMENT 1 H: Hydrogen.",
-        "Light element. Slips may help."
+        "Move green right and watch red move left. Both must reach their frames together."
       ]
     },
     {
@@ -75,6 +76,7 @@
       "id": "stage-2",
       "tier": 1,
       "name": "Element 2: He",
+      "prompt": "Match both colors to their frames.",
       "element": {
         "number": 2,
         "symbol": "He",
@@ -84,7 +86,7 @@
       },
       "hints": [
         "ELEMENT 2 He: Helium.",
-        "Stable noble gas. Few obstacles expected."
+        "Green needs to go left and down. Where will red go?"
       ]
     },
     {
@@ -123,6 +125,7 @@
       "id": "stage-3",
       "tier": 1,
       "name": "Element 3: Li",
+      "prompt": "Land on blue to slide one extra square.",
       "element": {
         "number": 3,
         "symbol": "Li",
@@ -132,7 +135,7 @@
       },
       "hints": [
         "ELEMENT 3 Li: Lithium.",
-        "Alkali metal. Slippery movement is likely."
+        "Try moving green left. Watch how far red travels when it reaches the blue tile."
       ]
     },
     {
