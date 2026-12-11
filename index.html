@@ -435,6 +435,29 @@
             50% { opacity: 1; }
             100% { opacity: 0.35; }
         }
+        #ui-actions { flex-wrap: wrap; }
+        #ui-actions button, #howto button { min-height: 44px; }
+        #howto {
+            width: min(23rem, 85vw); box-sizing: border-box; max-height: 90dvh;
+            color: #e5f5e9; background: #101713; border: 1px solid #51c77a;
+            padding: 1.25rem; border-radius: 12px; font: 16px/1.5 system-ui, sans-serif;
+        }
+        #howto::backdrop { background: rgba(0, 0, 0, .8); }
+        #howto h2 { margin: 0; font-size: 1.25rem; }
+        #howto p { margin: .65rem 0; }
+        #guide-board { width: 76%; margin: 1rem auto; touch-action: pan-y; }
+        .guide-lane { position: relative; height: 2.4rem; margin: .45rem 0; color: #69e688; }
+        .guide-lane.red { color: #ff8585; }
+        .guide-lane::before, .guide-lane span { position: absolute; width: 50%; height: 100%; box-sizing: border-box; text-align: center; line-height: 2.4rem; }
+        .guide-lane::before { content: ''; left: 50%; border: 2px dashed currentColor; }
+        .guide-lane.red::before { left: 0; }
+        .guide-lane span { left: 0; transition: transform .2s ease-out; font-weight: bold; }
+        .guide-lane.red span { left: 50%; }
+        #guide-board.done .guide-lane span { transform: translateX(100%); }
+        #guide-board.done .red span { transform: translateX(-100%); }
+        @media (prefers-reduced-motion: reduce) { .guide-lane span { transition: none; } }
+        #guide-actions { display: flex; gap: .35rem; flex-wrap: wrap; }
+        #guide-start { background: #174327; }
     </style>
 </head>
 <body>
@@ -460,9 +483,11 @@
         <canvas id="gameCanvas" width="350" height="350"></canvas>
 
         <div id="hud-panel">
-            <div id="hint-box">HINT</div>
+            <div id="hint-box" role="status">HINT</div>
             <div id="ui-actions">
                 <button id="hint-button" class="ui-btn">HINT</button>
+                <button id="guide-button" class="ui-btn">How to play</button>
+                <button id="sound-button" class="ui-btn" aria-pressed="false">Sound off</button>
                 <button id="map-button" class="ui-btn">MAP</button>
                 <button id="skip-button" class="ui-btn" style="display:none;">SKIP</button>
             </div>
@@ -486,11 +511,25 @@
         </div>
 
         <div id="next-overlay">
-            <div style="font-size: 40px; color:#00ff41; margin-bottom:20px;">LINK ESTABLISHED</div>
-            <div class="swipe-hint">▲ SWIPE UP TO WARP ▲</div>
+            <div id="win-title" style="font-size: 40px; color:#00ff41; margin-bottom:20px;">LINK ESTABLISHED</div>
+            <div id="win-next" class="swipe-hint">▲ SWIPE UP TO WARP ▲</div>
         </div>
     </div>
 
+<dialog id="howto" aria-labelledby="guide-title" aria-describedby="guide-goal">
+    <h2 id="guide-title"></h2>
+    <p id="guide-goal"></p>
+    <div id="guide-board" aria-hidden="true">
+        <div class="guide-lane"><span>■ →</span></div>
+        <div class="guide-lane red"><span>← ■</span></div>
+    </div>
+    <p id="guide-tip" aria-live="polite"></p>
+    <div id="guide-actions">
+        <button id="guide-try" class="ui-btn" autofocus></button>
+        <button id="guide-sound" class="ui-btn" aria-pressed="false"></button>
+        <button id="guide-start" class="ui-btn"></button>
+    </div>
+</dialog>
 <script>
 (function initSpyOpsEventSchema(globalScope) {
     const supportedEvents = Object.freeze([
@@ -795,6 +834,138 @@
         applyPortal,
         applySlip,
         checkInversion
+    };
+})();
+
+</script>
+<script>
+// Opening rehearsal and synthesized feedback. The rehearsal never moves the game pieces.
+(function initGuide() {
+    const app = window.TangleOps;
+    const korean = /^ko\b/i.test(navigator.language);
+    const say = (ko, en) => korean ? ko : en;
+    const byId = id => document.getElementById(id);
+    const dialog = byId('howto');
+    const board = byId('guide-board');
+    const tryButton = byId('guide-try');
+    const guideKey = 'tangleOpsGuide_v1';
+    const soundKey = 'tangleOpsSound_v1';
+    function read(key) {
+        try { return localStorage.getItem(key) === '1'; } catch { return false; }
+    }
+    function write(key, enabled) {
+        try { localStorage.setItem(key, enabled ? '1' : '0'); } catch {}
+    }
+
+    let soundOn = read(soundKey);
+    let audio;
+    // Each pair gives a starting and ending frequency in Hz.
+    const cues = {
+        move: [[360, 455], [620, 495]],
+        blocked: [[145, 115]],
+        slip: [[320, 430], [430, 640]],
+        portal: [[300, 670], [670, 460]],
+        inversion: [[350, 440], [460, 580]],
+        win: [[392, 392], [494, 494], [587, 587]],
+        fail: [[250, 195], [195, 145]]
+    };
+    let lastSound = -1;
+    function play(cue) {
+        if (!soundOn || document.hidden) return;
+        const Audio = window.AudioContext || window.webkitAudioContext;
+        if (!Audio) return;
+        try {
+            audio ??= new Audio();
+            if (audio.state === 'suspended') audio.resume().catch(() => {});
+            const now = audio.currentTime;
+            if (cue === 'blocked' && now - lastSound < 0.09) return;
+            lastSound = now;
+            cues[cue].forEach(([from, to], i) => {
+                const start = now + i * (cue === 'move' ? 0.025 : 0.085);
+                const end = start + 0.105;
+                const tone = audio.createOscillator();
+                const volume = audio.createGain();
+                tone.frequency.setValueAtTime(from, start);
+                tone.frequency.exponentialRampToValueAtTime(to, end);
+                volume.gain.setValueAtTime(0.0001, start);
+                volume.gain.exponentialRampToValueAtTime(0.044, start + 0.012);
+                volume.gain.exponentialRampToValueAtTime(0.0001, end);
+                tone.connect(volume).connect(audio.destination);
+                tone.onended = () => { tone.disconnect(); volume.disconnect(); };
+                tone.start(start);
+                tone.stop(end);
+            });
+        } catch { /* Keep puzzle controls available when audio is unavailable. */ }
+    }
+
+    const soundButtons = [byId('sound-button'), byId('guide-sound')];
+    function showSoundSetting() {
+        soundButtons.forEach(button => {
+            button.textContent = soundOn ? say('소리 켜짐', 'Sound on') : say('소리 꺼짐', 'Sound off');
+            button.setAttribute('aria-pressed', String(soundOn));
+        });
+    }
+    soundButtons.forEach(button => button.addEventListener('click', () => {
+        soundOn = !soundOn;
+        write(soundKey, soundOn);
+        showSoundSetting();
+        if (soundOn) play('move');
+        else if (audio) audio.suspend().catch(() => {});
+    }));
+    showSoundSetting();
+
+    const help = byId('guide-button');
+    help.textContent = say('사용법', 'How to play');
+    byId('hint-button').textContent = say('힌트', 'Hint');
+    byId('win-title').textContent = say('두 말이 도착했어요!', 'LINK ESTABLISHED');
+    byId('win-next').textContent = say('화면을 탭하거나 Enter를 눌러 다음 판으로', 'Tap or press Enter to continue');
+    byId('guide-title').textContent = say('두 말을 함께 움직여 보세요', 'Move two pieces with one swipe');
+    byId('guide-goal').textContent = say('초록 말은 손가락을 따라가고 빨간 말은 반대로 가요. 두 말이 각자 자기 색 테두리에 동시에 들어가면 성공이에요.', 'Green follows your swipe. Red moves the other way. Put both pieces inside their matching frames at the same time.');
+    let initialStart = null;
+    function openGuide() {
+        board.classList.remove('done');
+        tryButton.textContent = say('오른쪽으로 한 칸 →', 'Try one step →');
+        byId('guide-tip').textContent = say('버튼을 눌러 보세요. 그림을 오른쪽으로 밀거나 → 키를 눌러도 돼요.', 'Try the button, swipe the drawing right, or press the right arrow key.');
+        byId('guide-start').textContent = initialStart ? say('게임 시작', 'Start game') : say('게임으로 돌아가기', 'Back to game');
+        dialog.showModal();
+    }
+    function rehearse() {
+        board.classList.add('done');
+        byId('guide-tip').textContent = say('성공! 한 번 움직여서 두 말이 모두 도착했어요. 게임판에서도 밀거나 방향키를 쓰세요.', 'Both arrived in one move! Swipe the game board or use the arrow keys to play.');
+        tryButton.textContent = say('다시 연습', 'Try again');
+        play('move');
+    }
+    tryButton.addEventListener('click', () => {
+        if (board.classList.contains('done')) {
+            board.classList.remove('done');
+            tryButton.textContent = say('오른쪽으로 한 칸 →', 'Try one step →');
+            byId('guide-tip').textContent = say('오른쪽으로 한 번 더 움직여 보세요.', 'Try one step to the right again.');
+        } else rehearse();
+    });
+    dialog.addEventListener('keydown', e => {
+        if (e.key === 'ArrowRight') { e.preventDefault(); rehearse(); }
+    });
+    let touchX;
+    board.addEventListener('touchstart', e => { touchX = e.changedTouches[0].clientX; });
+    board.addEventListener('touchend', e => {
+        if (e.changedTouches[0].clientX - touchX > 24) rehearse();
+    });
+    help.addEventListener('click', openGuide);
+    byId('guide-start').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('close', () => {
+        write(guideKey, true);
+        if (initialStart) {
+            const start = initialStart;
+            initialStart = null;
+            start();
+        }
+    });
+    app.guide = {
+        say, play, dialog,
+        start(load) {
+            if (read(guideKey)) load();
+            else { initialStart = load; openGuide(); }
+        }
     };
 })();
 
@@ -1346,6 +1517,12 @@
         nextOverlay.style.display = 'none';
         addLog(`> STAGE LOADED: ${stageId}`);
         statusText.innerText = stage.prompt || 'ALIGN QUANTUM NODES';
+        const openingPrompts = {
+            'stage-1': '게임판을 오른쪽으로 밀거나 → 키를 눌러 보세요.',
+            'stage-2': '두 말을 각자 자기 색 테두리에 맞춰 보세요.',
+            'stage-3': '파란 칸을 밟으면 한 칸 더 미끄러져요.'
+        };
+        if (openingPrompts[stageId]) statusText.innerText = app.guide.say(openingPrompts[stageId], stage.prompt);
         statusText.style.color = '#ff9900';
         if (stageId === 'stage-1') {
             addLog('> TIP: GREEN MOVES, RED MOVES OPPOSITE.');
@@ -1546,13 +1723,28 @@
         if (stageHints.length === 0) {
             setStageHints(null);
         }
-        const hint = stageHints[stageHintIndex % stageHints.length];
+        const stageId = useLevelData && levels[currentStageIndex]?.id;
+        let hint = stageHints[stageHintIndex % stageHints.length];
+        const say = app.guide.say;
+        if (levelActive && (stageId === 'stage-1' || stageId === 'stage-2')) {
+            const dx = goalA.x - player.x;
+            const dy = goalA.y - player.y;
+            const direction = dx > 0 ? '→' : dx < 0 ? '←' : dy > 0 ? '↓' : '↑';
+            const steps = Math.abs(dx || dy);
+            hint = say(`초록 말을 ${direction} 방향으로 ${steps}칸 움직여 보세요. 빨간 말은 반대로 가요.`,
+                `Move green ${direction} by ${steps} ${steps === 1 ? 'square' : 'squares'}. Red goes the other way.`);
+        } else if (stageId === 'stage-3') {
+            hint = moveCount === 0
+                ? say('초록 말을 왼쪽으로 밀어 보세요. 빨간 말이 파란 칸을 밟으면 한 칸 더 가요.', hint)
+                : say('파란 칸에 들어간 말만 한 칸 더 미끄러져요.', 'Only the piece that lands on blue slides an extra square.');
+        }
         stageHintIndex += 1;
         hintBox.innerText = hint;
         hintBox.classList.add('active');
         if (hintTimer) {
             clearTimeout(hintTimer);
         }
+        if (levelActive && (stageId === 'stage-1' || stageId === 'stage-2')) return;
         hintTimer = setTimeout(() => {
             hideHint();
         }, 3000);
@@ -1720,14 +1912,14 @@
             shadow.x === goalB.x && shadow.y === goalB.y) {
             levelActive = false;
             levelResult = 'win';
-            statusText.innerText = 'SYNC COMPLETE - SWIPE UP';
+            statusText.innerText = app.guide.say('두 말이 도착했어요!', 'SYNC COMPLETE - SWIPE UP');
             statusText.style.color = '#00ff41';
             addLog('SUCCESS: NODES LINKED.');
             markStageClear(levels[currentStageIndex]);
             updateSkipUI();
 
             setTimeout(() => {
-                nextOverlay.style.display = 'flex';
+                if (levelResult === 'win') nextOverlay.style.display = 'flex';
             }, 300);
         }
     }
@@ -1771,6 +1963,10 @@
 // Input + move resolution.
 (function initInputLayer() {
     const app = window.TangleOps = window.TangleOps || {};
+    function blocked(message) {
+        addLog(message);
+        app.guide.play('blocked');
+    }
 
     function move(dx, dy) {
         if (!levelActive) return;
@@ -1785,19 +1981,19 @@
         let nextS = { x: shadow.x + shadowDx, y: shadow.y + shadowDy };
 
         if (!inBounds(nextP)) {
-            addLog('MOVE BLOCKED: OUTSIDE GRID (A).');
+            blocked('MOVE BLOCKED: OUTSIDE GRID (A).');
             return;
         }
         if (!inBounds(nextS)) {
-            addLog('MOVE BLOCKED: OUTSIDE GRID (B).');
+            blocked('MOVE BLOCKED: OUTSIDE GRID (B).');
             return;
         }
         if (isBlockedForPlayer(nextP)) {
-            addLog('MOVE BLOCKED: WALL OR FORBIDDEN TILE (A).');
+            blocked('MOVE BLOCKED: WALL OR FORBIDDEN TILE (A).');
             return;
         }
         if (isBlockedForShadow(nextS)) {
-            addLog('MOVE BLOCKED: WALL COLLISION (B).');
+            blocked('MOVE BLOCKED: WALL COLLISION (B).');
             return;
         }
 
@@ -1818,8 +2014,11 @@
         shadowWarped = portalResult.used;
         portalUsed = portalUsed || portalResult.used;
 
+        const beforeSlipA = player;
+        const beforeSlipB = shadow;
         player = applySlip(player, dx, dy, isBlockedForPlayer);
         shadow = applySlip(shadow, shadowDx, shadowDy, isBlockedForShadow);
+        const slid = player !== beforeSlipA || shadow !== beforeSlipB;
 
         if (!playerWarped) {
             portalResult = applyPortal(player);
@@ -1847,6 +2046,7 @@
             addLog('MISSION FAILED: MOVE LIMIT EXCEEDED.');
             stageFailCount += 1;
             markStageFail(levels[currentStageIndex], 'move_limit');
+            app.guide.play('fail');
             updateSkipUI();
             updateMoveLimitUI();
             return;
@@ -1858,10 +2058,19 @@
         }
         draw();
         checkWin();
+        if (levelResult === 'win') app.guide.play('win');
+        else if (portalUsed) app.guide.play('portal');
+        else if (slid) app.guide.play('slip');
+        else if (sameDirectionNextMove) app.guide.play('inversion');
+        else app.guide.play('move');
+        if (useLevelData && ['stage-1', 'stage-2'].includes(levels[currentStageIndex].id)) hideHint();
     }
 
     // Input listeners
     document.addEventListener('keydown', (e) => {
+        if (app.guide.dialog.open) return;
+        if (mapOverlay.classList.contains('active') && e.key.toLowerCase() !== 'm') return;
+        if (e.key.startsWith('Arrow')) e.preventDefault();
         if (e.key === 'h' || e.key === 'H') {
             showHint();
             return;
@@ -1876,6 +2085,7 @@
         }
         if (!levelActive) {
             if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowUp') {
+                e.preventDefault();
                 nextOverlay.style.display = 'none';
                 advanceStage();
             }
@@ -1971,12 +2181,18 @@
         });
     }
 
+    function acceptsTouch(target) {
+        if (app.guide.dialog.open || mapOverlay.classList.contains('active')) return false;
+        return levelActive ? target === canvas : !target.closest('button');
+    }
     document.addEventListener('touchstart', (e) => {
+        if (!acceptsTouch(e.target)) return;
         touchStartX = e.changedTouches[0].screenX;
         touchStartY = e.changedTouches[0].screenY;
     });
 
     document.addEventListener('touchend', (e) => {
+        if (!acceptsTouch(e.target)) return;
         touchEndX = e.changedTouches[0].screenX;
         touchEndY = e.changedTouches[0].screenY;
         handleSwipe();
@@ -2027,7 +2243,7 @@
     app.initialized = true;
 
     addLog('> SYSTEM READY. AWAITING COMMAND.');
-    loadLevels();
+    app.guide.start(loadLevels);
 })();
 
 </script>
