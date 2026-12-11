@@ -1653,6 +1653,7 @@
 // Rendering + UI presentation.
 (function initRenderLayer() {
     const app = window.TangleOps = window.TangleOps || {};
+    let boundaryTimer;
 
     function renderNode(stage, tierUnlocked) {
         const classes = ['node', 'map-item'];
@@ -1734,9 +1735,14 @@
             hint = say(`초록 말을 ${direction} 방향으로 ${steps}칸 움직여 보세요. 빨간 말은 반대로 가요.`,
                 `Move green ${direction} by ${steps} ${steps === 1 ? 'square' : 'squares'}. Red goes the other way.`);
         } else if (stageId === 'stage-3') {
-            hint = moveCount === 0
-                ? say('초록 말을 왼쪽으로 밀어 보세요. 빨간 말이 파란 칸을 밟으면 한 칸 더 가요.', hint)
-                : say('파란 칸에 들어간 말만 한 칸 더 미끄러져요.', 'Only the piece that lands on blue slides an extra square.');
+            if (levelActive && shadow.x === goalB.x && shadow.y === goalB.y) {
+                hint = say('빨간 말은 목표에서 잠깐 나와도 돼요. 두 말이 마지막에 함께 도착하면 돼요.',
+                    'Red can leave its frame for a while. Both pieces only need to be home on the final move.');
+            } else if (moveCount === 0) {
+                hint = say('초록 말을 왼쪽으로 밀어 보세요. 빨간 말이 파란 칸을 밟으면 한 칸 더 가요.', hint);
+            } else {
+                hint = say('파란 칸에 들어간 말만 한 칸 더 미끄러져요.', 'Only the piece that lands on blue slides an extra square.');
+            }
         }
         stageHintIndex += 1;
         hintBox.innerText = hint;
@@ -1744,7 +1750,7 @@
         if (hintTimer) {
             clearTimeout(hintTimer);
         }
-        if (levelActive && (stageId === 'stage-1' || stageId === 'stage-2')) return;
+        if (levelActive && ['stage-1', 'stage-2', 'stage-3'].includes(stageId)) return;
         hintTimer = setTimeout(() => {
             hideHint();
         }, 3000);
@@ -1753,6 +1759,42 @@
     function hideHint() {
         if (!hintBox) return;
         hintBox.classList.remove('active');
+    }
+
+    function showBoundary(piece, dx, dy) {
+        if (!useLevelData || levels[currentStageIndex]?.id !== 'stage-3') return;
+        const say = app.guide.say;
+        const name = piece === shadow ? say('빨간 말', 'Red') : say('초록 말', 'Green');
+        const edge = dx < 0 ? say('왼쪽', 'left') : dx > 0 ? say('오른쪽', 'right')
+            : dy < 0 ? say('위쪽', 'top') : say('아래쪽', 'bottom');
+        clearTimeout(hintTimer);
+        hintBox.innerText = say(`${name}이 ${edge} 끝에 닿아서 두 말이 멈췄어요.`,
+            `${name} reached the ${edge} edge, so both pieces stopped.`);
+        hintBox.classList.add('active');
+
+        draw();
+        const x = (piece.x + 0.5) * tileSize;
+        const y = (piece.y + 0.5) * tileSize;
+        const edgeX = x + dx * (tileSize / 2 - 3);
+        const edgeY = y + dy * (tileSize / 2 - 3);
+        const halfLine = tileSize * 0.34;
+        ctx.save();
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(x, y, tileSize * 0.37, 0, 2 * Math.PI);
+        ctx.stroke();
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(edgeX - dy * halfLine, edgeY + dx * halfLine);
+        ctx.lineTo(edgeX + dy * halfLine, edgeY - dx * halfLine);
+        ctx.stroke();
+        ctx.restore();
+
+        clearTimeout(boundaryTimer);
+        boundaryTimer = setTimeout(() => {
+            if (piece === player || piece === shadow) draw();
+        }, 1000);
     }
 
     function showElementInfo() {
@@ -1953,6 +1995,7 @@
 
     app.render = {
         draw,
+        showBoundary,
         addLog,
         renderMap
     };
@@ -1982,10 +2025,12 @@
 
         if (!inBounds(nextP)) {
             blocked('MOVE BLOCKED: OUTSIDE GRID (A).');
+            app.render.showBoundary(player, dx, dy);
             return;
         }
         if (!inBounds(nextS)) {
             blocked('MOVE BLOCKED: OUTSIDE GRID (B).');
+            app.render.showBoundary(shadow, shadowDx, shadowDy);
             return;
         }
         if (isBlockedForPlayer(nextP)) {
@@ -2063,7 +2108,7 @@
         else if (slid) app.guide.play('slip');
         else if (sameDirectionNextMove) app.guide.play('inversion');
         else app.guide.play('move');
-        if (useLevelData && ['stage-1', 'stage-2'].includes(levels[currentStageIndex].id)) hideHint();
+        if (useLevelData && ['stage-1', 'stage-2', 'stage-3'].includes(levels[currentStageIndex].id)) hideHint();
     }
 
     // Input listeners
@@ -2132,9 +2177,22 @@
     }
 
     if (hintButton) {
-        hintButton.addEventListener('click', () => {
+        // A tap immediately after a board swipe may arrive without a compatibility click.
+        let hintTouch = null;
+        hintButton.addEventListener('touchstart', e => {
+            hintTouch = e.touches.length === 1 ? e.touches[0] : null;
+        }, { passive: true });
+        hintButton.addEventListener('touchcancel', () => { hintTouch = null; });
+        hintButton.addEventListener('touchend', e => {
+            const start = hintTouch;
+            hintTouch = null;
+            const end = e.changedTouches[0];
+            if (!start || !e.cancelable || start.identifier !== end.identifier) return;
+            if (Math.hypot(start.clientX - end.clientX, start.clientY - end.clientY) > 10) return;
+            e.preventDefault();
             showHint();
-        });
+        }, { passive: false });
+        hintButton.addEventListener('click', showHint);
     }
 
     if (skipButton) {
