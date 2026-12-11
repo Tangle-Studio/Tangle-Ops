@@ -492,75 +492,234 @@
     </div>
 
 <script>
-    const canvas = document.getElementById('gameCanvas');
-    const ctx = canvas.getContext('2d');
-    const logConsole = document.getElementById('log-console');
-    const statusText = document.getElementById('status-text');
-    const nextOverlay = document.getElementById('next-overlay');
-    const moveText = document.getElementById('move-text');
-    const moveFill = document.getElementById('move-fill');
-    const hintBox = document.getElementById('hint-box');
-    const stageText = document.getElementById('stage-text');
-    const elementText = document.getElementById('element-text');
-    const mapOverlay = document.getElementById('map-overlay');
-    const mapContent = document.getElementById('map-content');
-    const mapPanel = document.getElementById('map-panel');
-    const elementInfoBox = document.getElementById('element-info');
-    const elementInfoButton = document.getElementById('element-info-button');
-    const hintButton = document.getElementById('hint-button');
-    const mapButton = document.getElementById('map-button');
-    const skipButton = document.getElementById('skip-button');
+(function initSpyOpsEventSchema(globalScope) {
+    const supportedEvents = Object.freeze([
+        'mission_start',
+        'mission_complete',
+        'mission_fail',
+        'abandon',
+        'session_end'
+    ]);
 
-    const PROGRESS_KEY = 'tangleOpsProgress_v1';
-    const MERGE_CLEAR_RATIO = 0.6;
-    const CHAPTER_SKIP_LIMIT = 3;
-    const SKIP_FAIL_THRESHOLD = 4;
-    const SKIP_TIME_MS = 150000;
+    const requiredBaseFields = Object.freeze([
+        'event',
+        'game',
+        'mission_id'
+    ]);
 
-    // Game Config
-    let grid = { w: 5, h: 5 };
-    let tileSize = canvas.width / grid.w;
+    const requiredByEvent = Object.freeze({
+        mission_start: Object.freeze([]),
+        mission_complete: Object.freeze([]),
+        mission_fail: Object.freeze(['reason']),
+        abandon: Object.freeze(['reason']),
+        session_end: Object.freeze(['reason'])
+    });
 
-    // State
-    let player = { x: 1, y: 1 };
-    let shadow = { x: 3, y: 3 }; // Entangled particle
-    let goalA = { x: 3, y: 1 };
-    let goalB = { x: 1, y: 3 };
-    let levelActive = true;
-    let levelResult = 'active';
+    const schema = Object.freeze({
+        channel: 'spyops_event',
+        version: '2026-02-25',
+        supportedEvents,
+        requiredBaseFields,
+        requiredByEvent
+    });
 
-    let levels = [];
-    let useLevelData = false;
-    let currentStageIndex = 0;
+    globalScope.SpyOpsEventSchema = schema;
+})(typeof window !== 'undefined' ? window : globalThis);
 
-    let wallsSet = new Set();
-    let slipsSet = new Set();
-    let portals = [];
-    let forbiddenSet = new Set();
-    let inversionSet = new Set();
-    let sameDirectionNextMove = false;
-    let moveLimit = null;
-    let moveCount = 0;
-    let stageHints = [];
-    let stageHintIndex = 0;
-    let hintTimer = null;
-    let hintPressTimer = null;
-    let elementInfoText = '';
-    let elementInfoTimer = null;
-    let progress = { version: 1, stages: {} };
-    let stageById = new Map();
-    let tierStageIds = {};
-    let tierIndexRanges = {};
-    let coreStageIds = new Set();
-    let stageStartTime = 0;
-    let stageFailCount = 0;
-    let skipInterval = null;
+</script>
+<script>
+(function initSpyOpsValidator(globalScope) {
+    const fallbackEvents = [
+        'mission_start',
+        'mission_complete',
+        'mission_fail',
+        'abandon',
+        'session_end'
+    ];
 
-    // Input Handling vars
-    let touchStartY = 0;
-    let touchEndY = 0;
-    let touchStartX = 0;
-    let touchEndX = 0;
+    const schema = globalScope.SpyOpsEventSchema || {
+        supportedEvents: fallbackEvents,
+        requiredBaseFields: ['event', 'game', 'mission_id'],
+        requiredByEvent: {}
+    };
+
+    const supportedEvents = new Set(schema.supportedEvents || fallbackEvents);
+    const requiredBaseFields = Array.isArray(schema.requiredBaseFields)
+        ? schema.requiredBaseFields
+        : ['event', 'game', 'mission_id'];
+    const requiredByEvent = schema.requiredByEvent || {};
+
+    function isNonEmptyString(value) {
+        return typeof value === 'string' && value.trim().length > 0;
+    }
+
+    function normalizePayload(payload) {
+        const detail = Object.assign({}, payload);
+
+        if (!detail.mission_id && detail.missionId) detail.mission_id = detail.missionId;
+        if (!detail.missionId && detail.mission_id) detail.missionId = detail.mission_id;
+
+        if (detail.attempt !== undefined) {
+            const parsed = Number.parseInt(detail.attempt, 10);
+            detail.attempt = Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
+        }
+
+        if (detail.ts_epoch_ms === undefined || detail.ts_epoch_ms === null) {
+            detail.ts_epoch_ms = Date.now();
+        } else {
+            const parsedEpoch = Number(detail.ts_epoch_ms);
+            detail.ts_epoch_ms = Number.isFinite(parsedEpoch) ? parsedEpoch : Date.now();
+        }
+
+        return detail;
+    }
+
+    function validateSpyopsEvent(payload) {
+        const detail = normalizePayload(payload || {});
+        const errors = [];
+
+        requiredBaseFields.forEach((field) => {
+            if (!isNonEmptyString(detail[field])) {
+                errors.push(`missing_or_invalid:${field}`);
+            }
+        });
+
+        if (!isNonEmptyString(detail.event) || !supportedEvents.has(detail.event)) {
+            errors.push('unsupported_event');
+        }
+
+        const requiredEventFields = requiredByEvent[detail.event] || [];
+        requiredEventFields.forEach((field) => {
+            if (!isNonEmptyString(detail[field])) {
+                errors.push(`missing_or_invalid:${field}`);
+            }
+        });
+
+        if (detail.ts && Number.isNaN(Date.parse(detail.ts))) {
+            errors.push('invalid_ts');
+        }
+        if (!Number.isFinite(Number(detail.ts_epoch_ms))) {
+            errors.push('invalid_ts_epoch_ms');
+        }
+
+        return {
+            ok: errors.length === 0,
+            errors,
+            normalized: detail
+        };
+    }
+
+    const api = {
+        schema,
+        validateSpyopsEvent
+    };
+
+    globalScope.validateSpyopsEvent = validateSpyopsEvent;
+    globalScope.SpyOpsContract = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+// Shared game state and helper layer (IIFE + namespace).
+(function initTangleOpsState() {
+    const app = window.TangleOps = window.TangleOps || {};
+
+    const qs = new URLSearchParams(window.location.search);
+    const parsedAttempt = Number.parseInt(qs.get('attempt') || '1', 10);
+    const launchContext = {
+        missionId: qs.get('missionId') || null,
+        attempt: Number.isFinite(parsedAttempt) && parsedAttempt > 0 ? parsedAttempt : 1,
+        entryPoint: qs.get('entryPoint') || 'web',
+        platform: qs.get('platform') || 'web'
+    };
+
+    // Root source metadata for docs/ops synchronization.
+    app.meta = {
+        sourceOfTruth: 'Tangle-Ops/index.html',
+        split: true,
+        splitVersion: 'ph2-v2'
+    };
+    app.launchContext = launchContext;
+
+    // DOM references
+    window.canvas = document.getElementById('gameCanvas');
+    window.ctx = window.canvas.getContext('2d');
+    window.logConsole = document.getElementById('log-console');
+    window.statusText = document.getElementById('status-text');
+    window.nextOverlay = document.getElementById('next-overlay');
+    window.moveText = document.getElementById('move-text');
+    window.moveFill = document.getElementById('move-fill');
+    window.hintBox = document.getElementById('hint-box');
+    window.stageText = document.getElementById('stage-text');
+    window.elementText = document.getElementById('element-text');
+    window.mapOverlay = document.getElementById('map-overlay');
+    window.mapContent = document.getElementById('map-content');
+    window.mapPanel = document.getElementById('map-panel');
+    window.elementInfoBox = document.getElementById('element-info');
+    window.elementInfoButton = document.getElementById('element-info-button');
+    window.hintButton = document.getElementById('hint-button');
+    window.mapButton = document.getElementById('map-button');
+    window.skipButton = document.getElementById('skip-button');
+
+    // Constants/config
+    window.PROGRESS_KEY = 'tangleOpsProgress_v1';
+    window.MERGE_CLEAR_RATIO = 0.6;
+    window.CHAPTER_SKIP_LIMIT = 3;
+    window.SKIP_FAIL_THRESHOLD = 4;
+    window.SKIP_TIME_MS = 150000;
+    window.FAIL_REASON_SET = new Set([
+        'wall',
+        'slip',
+        'portal',
+        'forbidden',
+        'inversion',
+        'timeout',
+        'move_limit',
+        'skip',
+        'unknown'
+    ]);
+
+    // Game config/state
+    window.grid = { w: 5, h: 5 };
+    window.tileSize = window.canvas.width / window.grid.w;
+    window.player = { x: 1, y: 1 };
+    window.shadow = { x: 3, y: 3 };
+    window.goalA = { x: 3, y: 1 };
+    window.goalB = { x: 1, y: 3 };
+    window.levelActive = true;
+    window.levelResult = 'active';
+    window.levels = [];
+    window.useLevelData = false;
+    window.currentStageIndex = 0;
+    window.wallsSet = new Set();
+    window.slipsSet = new Set();
+    window.portals = [];
+    window.forbiddenSet = new Set();
+    window.inversionSet = new Set();
+    window.sameDirectionNextMove = false;
+    window.moveLimit = null;
+    window.moveCount = 0;
+    window.stageHints = [];
+    window.stageHintIndex = 0;
+    window.hintTimer = null;
+    window.hintPressTimer = null;
+    window.elementInfoText = '';
+    window.elementInfoTimer = null;
+    window.progress = { version: 1, stages: {} };
+    window.stageById = new Map();
+    window.tierStageIds = {};
+    window.tierIndexRanges = {};
+    window.coreStageIds = new Set();
+    window.stageStartTime = 0;
+    window.stageFailCount = 0;
+    window.skipInterval = null;
+    window.sessionStartedAt = Date.now();
+    window.sessionEndLogged = false;
+    window.touchStartY = 0;
+    window.touchEndY = 0;
+    window.touchStartX = 0;
+    window.touchEndX = 0;
+    window.launchContext = launchContext;
 
     function coordKey(x, y) {
         return `${x},${y}`;
@@ -616,156 +775,110 @@
         return inversionSet.has(coordKey(pos.x, pos.y));
     }
 
-    function initRandomStage() {
-        grid = { w: 5, h: 5 };
-        tileSize = canvas.width / grid.w;
-        canvas.height = canvas.width;
+    Object.assign(window, {
+        coordKey,
+        coordsToSet,
+        inBounds,
+        isBlockedForPlayer,
+        isBlockedForShadow,
+        applyPortal,
+        applySlip,
+        checkInversion
+    });
 
-        player = { x: 0, y: 0 };
-        shadow = { x: grid.w - 1, y: grid.h - 1 };
+    app.helpers = {
+        coordKey,
+        coordsToSet,
+        inBounds,
+        isBlockedForPlayer,
+        isBlockedForShadow,
+        applyPortal,
+        applySlip,
+        checkInversion
+    };
+})();
 
-        goalA = { x: Math.floor(Math.random() * grid.w), y: Math.floor(Math.random() * grid.h) };
-        goalB = { x: Math.floor(Math.random() * grid.w), y: Math.floor(Math.random() * grid.h) };
+</script>
+<script>
+// Telemetry + progress layer.
+(function initTelemetryAndProgress() {
+    const app = window.TangleOps = window.TangleOps || {};
 
-        if (goalA.x === player.x && goalA.y === player.y) goalA.x = Math.min(goalA.x + 1, grid.w - 1);
-        if (goalB.x === shadow.x && goalB.y === shadow.y) goalB.x = Math.max(goalB.x - 1, 0);
-
-        wallsSet = new Set();
-        slipsSet = new Set();
-        portals = [];
-        forbiddenSet = new Set();
-        inversionSet = new Set();
-        sameDirectionNextMove = false;
-        moveLimit = null;
-        moveCount = 0;
-
-        levelActive = true;
-        levelResult = 'active';
-        nextOverlay.style.display = 'none';
-        addLog("WARP COMPLETE. NEW SECTOR.");
-        statusText.innerText = "ALIGN QUANTUM NODES";
-        statusText.style.color = "#ff9900";
-        setStageHints(null);
-        hideHint();
-        updateStageMeta(null);
-        updateMoveLimitUI();
-        updateSkipUI();
-        draw();
+    function normalizeFailReason(reason) {
+        const normalized = String(reason || 'unknown').toLowerCase().trim();
+        return FAIL_REASON_SET.has(normalized) ? normalized : 'unknown';
     }
 
-    function buildHints(stage) {
-        const hints = [];
-        const stageId = stage && stage.id ? stage.id : "";
-        const stageNum = stageId.startsWith("stage-") ? Number(stageId.split("-")[1]) : null;
-
-        if (stageNum !== null && stageNum <= 2) {
-            hints.push("HINT: GREEN MOVES, RED MOVES OPPOSITE.");
-        }
-        if (stage && Array.isArray(stage.portals) && stage.portals.length > 0) {
-            hints.push("HINT: PORTAL CIRCLES WARP TO THE MATCHING CIRCLE.");
-        }
-        if (stage && Array.isArray(stage.slips) && stage.slips.length > 0) {
-            hints.push("HINT: BLUE BOXES SLIDE ONE EXTRA TILE.");
-        }
-        if (stage && Array.isArray(stage.forbidden) && stage.forbidden.length > 0) {
-            hints.push("HINT: ORANGE X BLOCKS THE GREEN UNIT ONLY.");
-        }
-        if (stage && Array.isArray(stage.inversion) && stage.inversion.length > 0) {
-            hints.push("HINT: INVERSION TILE MAKES THE NEXT MOVE SAME-DIRECTION.");
-        }
-        if (stage && stage.moveLimit !== null && stage.moveLimit !== undefined) {
-            hints.push(`HINT: MOVE LIMIT ${stage.moveLimit}. PLAN AHEAD.`);
-        }
-        if (hints.length === 0) {
-            hints.push("HINT: ALIGN BOTH TARGETS BY THINKING IN MIRRORS.");
-        }
-        return hints;
+    function getCurrentStageId() {
+        const stage = levels[currentStageIndex];
+        if (stage && stage.id) return stage.id;
+        if (launchContext && launchContext.missionId) return launchContext.missionId;
+        return progress.currentStageId || 'unknown';
     }
 
-    function setStageHints(stage) {
-        stageHints = [];
-        stageHintIndex = 0;
-        let elementLines = [];
-        if (stage) {
-            if (Array.isArray(stage.hints) && stage.hints.length > 0) {
-                const hints = stage.hints
-                    .filter((hint) => typeof hint === "string" && hint.trim().length)
-                    .map((hint) => hint.trim());
-                hints.forEach((hint) => {
-                    if (/^ELEMENT\s+\d+/i.test(hint)) {
-                        elementLines.push(hint);
-                    } else {
-                        stageHints.push(hint);
-                    }
-                });
-            } else if (typeof stage.hint === "string" && stage.hint.trim().length) {
-                stageHints = [stage.hint.trim()];
+    function emitSpyOpsEvent(eventName, payload = {}) {
+        const stageId = payload.missionId || payload.mission_id || getCurrentStageId();
+        const payloadAttempt = Number.parseInt(payload.attempt, 10);
+        const baseAttempt = Number.isFinite(payloadAttempt) && payloadAttempt > 0
+            ? payloadAttempt
+            : (launchContext && launchContext.attempt ? launchContext.attempt : 1);
+
+        const payloadBase = {
+            event: eventName,
+            gameId: 'tangle_ops',
+            game: 'tangle_ops',
+            missionId: stageId,
+            mission_id: stageId,
+            attempt: baseAttempt,
+            entryPoint: payload.entryPoint || launchContext.entryPoint || 'web',
+            platform: payload.platform || launchContext.platform || 'web',
+            ts: new Date().toISOString(),
+            ts_epoch_ms: Date.now()
+        };
+        const detail = Object.assign(payloadBase, payload);
+
+        if (!detail.missionId && detail.mission_id) detail.missionId = detail.mission_id;
+        if (!detail.mission_id && detail.missionId) detail.mission_id = detail.missionId;
+        if (!Number.isFinite(Number(detail.attempt)) || Number(detail.attempt) < 1) {
+            detail.attempt = 1;
+        }
+
+        const validationResult =
+            (typeof window !== 'undefined' && typeof window.validateSpyopsEvent === 'function')
+                ? window.validateSpyopsEvent(detail)
+                : { ok: true, normalized: detail, errors: [] };
+        const normalizedDetail = validationResult.normalized || detail;
+
+        if (!validationResult.ok) {
+            const isDev =
+                typeof location !== 'undefined' &&
+                (location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.protocol === 'file:');
+            if (isDev && typeof console !== 'undefined' && typeof console.warn === 'function') {
+                console.warn('[SpyOps Event Validation Failed]', validationResult.errors, normalizedDetail);
             }
         }
-        if (stageHints.length === 0) {
-            stageHints = buildHints(stage);
-        }
-        setElementInfo(stage, elementLines);
-    }
 
-    function setElementInfo(stage, elementLines) {
-        elementInfoText = '';
-        if (Array.isArray(elementLines) && elementLines.length > 0) {
-            elementInfoText = elementLines.join(' ');
-        } else if (stage && stage.element) {
-            const element = stage.element;
-            if (element.number && element.symbol && element.name) {
-                elementInfoText = `ELEMENT ${element.number} ${element.symbol}: ${element.name}.`;
+        try {
+            if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+                window.dispatchEvent(new CustomEvent('spyops_event', { detail: normalizedDetail }));
             }
-        }
-        if (elementInfoButton) {
-            elementInfoButton.disabled = !elementInfoText;
-        }
-        if (elementInfoBox) {
-            elementInfoBox.innerText = elementInfoText || 'NO ELEMENT INFO.';
-        }
-        hideElementInfo();
-    }
-
-    function stageNumberFromId(id) {
-        if (!id) return 0;
-        const parts = id.split('-');
-        const num = Number(parts[1]);
-        return Number.isFinite(num) ? num : 0;
-    }
-
-    function stageNumber(stage) {
-        if (stage && stage.element && Number.isFinite(stage.element.number)) {
-            return stage.element.number;
-        }
-        return stageNumberFromId(stage ? stage.id : '');
-    }
-
-    function buildStageIndex(stages) {
-        stageById = new Map();
-        tierStageIds = {};
-        tierIndexRanges = {};
-        coreStageIds = new Set();
-        stages.forEach((stage, index) => {
-            if (!stage || !stage.id) return;
-            stageById.set(stage.id, stage);
-            const tier = stage.tier || 1;
-            if (!tierStageIds[tier]) {
-                tierStageIds[tier] = [];
-                tierIndexRanges[tier] = { start: index, end: index };
+        } catch {}
+        try {
+            if (typeof console !== 'undefined' && console.debug) {
+                console.debug(`[SpyOps Event] ${eventName}`, normalizedDetail);
             }
-            tierStageIds[tier].push(stage.id);
-            tierIndexRanges[tier].end = index;
-        });
-        Object.keys(tierStageIds).forEach((tierKey) => {
-            const tier = Number(tierKey);
-            const stagesInTier = tierStageIds[tier]
-                .map((id) => stageById.get(id))
-                .filter(Boolean)
-                .sort((a, b) => stageNumber(a) - stageNumber(b));
-            if (stagesInTier.length > 0) {
-                coreStageIds.add(stagesInTier[0].id);
-            }
+        } catch {}
+    }
+
+    function emitSessionEnd(reason = 'page_end') {
+        if (sessionEndLogged) return;
+        sessionEndLogged = true;
+        emitSpyOpsEvent('session_end', {
+            reason,
+            missionId: progress.currentStageId || null,
+            mission_id: progress.currentStageId || null,
+            session_ms: Date.now() - sessionStartedAt,
+            level_status: levelResult
         });
     }
 
@@ -857,6 +970,13 @@
         saveProgress();
         startSkipTimer();
         updateSkipUI();
+        emitSpyOpsEvent('mission_start', {
+            missionId: stage.id,
+            mission_id: stage.id,
+            attempt: Math.max(entry.attempts, launchContext.attempt || 1),
+            mission_status: 'start',
+            stage_name: stageLabel(stage)
+        });
     }
 
     function markStageClear(stage) {
@@ -869,6 +989,13 @@
             entry.bestMoves = entry.bestMoves ? Math.min(entry.bestMoves, moveCount) : moveCount;
         }
         saveProgress();
+        emitSpyOpsEvent('mission_complete', {
+            missionId: stage.id,
+            mission_id: stage.id,
+            total_moves: moveCount,
+            fails: entry.fails || 0,
+            clear_time_ms: Date.now() - stageStartTime
+        });
     }
 
     function markStageSkip(stage) {
@@ -879,14 +1006,212 @@
         entry.lastPlayedAt = Date.now();
         entry.skippedAt = Date.now();
         saveProgress();
+        emitSpyOpsEvent('abandon', {
+            missionId: stage.id,
+            mission_id: stage.id,
+            reason: 'skip'
+        });
     }
 
-    function markStageFail(stage) {
+    function markStageFail(stage, reason = 'unknown') {
         if (!stage || !stage.id || !progress.stages[stage.id]) return;
         const entry = progress.stages[stage.id];
+        const normalizedReason = normalizeFailReason(reason);
         entry.fails = (entry.fails || 0) + 1;
         stageFailCount = entry.fails;
         saveProgress();
+        emitSpyOpsEvent('mission_fail', {
+            missionId: stage.id,
+            mission_id: stage.id,
+            reason: normalizedReason,
+            fail_count: entry.fails
+        });
+    }
+
+    Object.assign(window, {
+        normalizeFailReason,
+        emitSpyOpsEvent,
+        emitSessionEnd,
+        loadProgress,
+        saveProgress,
+        initProgress,
+        getStageStatus,
+        isStageVisible,
+        getTierStats,
+        isTierUnlocked,
+        markStageStart,
+        markStageClear,
+        markStageSkip,
+        markStageFail
+    });
+
+    app.telemetry = {
+        emitSpyOpsEvent,
+        emitSessionEnd,
+        markStageStart,
+        markStageClear,
+        markStageSkip,
+        markStageFail
+    };
+})();
+
+</script>
+<script>
+// Stage lifecycle + level loading.
+(function initStageFlow() {
+    const app = window.TangleOps = window.TangleOps || {};
+
+    function initRandomStage() {
+        grid = { w: 5, h: 5 };
+        tileSize = canvas.width / grid.w;
+        canvas.height = canvas.width;
+
+        player = { x: 0, y: 0 };
+        shadow = { x: grid.w - 1, y: grid.h - 1 };
+
+        goalA = { x: Math.floor(Math.random() * grid.w), y: Math.floor(Math.random() * grid.h) };
+        goalB = { x: Math.floor(Math.random() * grid.w), y: Math.floor(Math.random() * grid.h) };
+
+        if (goalA.x === player.x && goalA.y === player.y) goalA.x = Math.min(goalA.x + 1, grid.w - 1);
+        if (goalB.x === shadow.x && goalB.y === shadow.y) goalB.x = Math.max(goalB.x - 1, 0);
+
+        wallsSet = new Set();
+        slipsSet = new Set();
+        portals = [];
+        forbiddenSet = new Set();
+        inversionSet = new Set();
+        sameDirectionNextMove = false;
+        moveLimit = null;
+        moveCount = 0;
+
+        levelActive = true;
+        levelResult = 'active';
+        nextOverlay.style.display = 'none';
+        addLog("> PRACTICE MODE READY.");
+        statusText.innerText = "ALIGN QUANTUM NODES";
+        statusText.style.color = "#ff9900";
+        setStageHints(null);
+        hideHint();
+        updateStageMeta(null);
+        updateMoveLimitUI();
+        updateSkipUI();
+        draw();
+    }
+
+    function buildHints(stage) {
+        const hints = [];
+        const stageId = stage && stage.id ? stage.id : '';
+        const stageNum = stageId.startsWith('stage-') ? Number(stageId.split('-')[1]) : null;
+
+        if (stageNum !== null && stageNum <= 2) {
+            hints.push('HINT: GREEN MOVES, RED MOVES OPPOSITE.');
+        }
+        if (stage && Array.isArray(stage.portals) && stage.portals.length > 0) {
+            hints.push('HINT: PORTAL CIRCLES WARP TO THE MATCHING CIRCLE.');
+        }
+        if (stage && Array.isArray(stage.slips) && stage.slips.length > 0) {
+            hints.push('HINT: BLUE BOXES SLIDE ONE EXTRA TILE.');
+        }
+        if (stage && Array.isArray(stage.forbidden) && stage.forbidden.length > 0) {
+            hints.push('HINT: ORANGE X BLOCKS THE GREEN UNIT ONLY.');
+        }
+        if (stage && Array.isArray(stage.inversion) && stage.inversion.length > 0) {
+            hints.push('HINT: INVERSION TILE MAKES THE NEXT MOVE SAME-DIRECTION.');
+        }
+        if (stage && stage.moveLimit !== null && stage.moveLimit !== undefined) {
+            hints.push(`HINT: MOVE LIMIT ${stage.moveLimit}. PLAN AHEAD.`);
+        }
+        if (hints.length === 0) {
+            hints.push('HINT: ALIGN BOTH TARGETS BY THINKING IN MIRRORS.');
+        }
+        return hints;
+    }
+
+    function setStageHints(stage) {
+        stageHints = [];
+        stageHintIndex = 0;
+        let elementLines = [];
+        if (stage) {
+            if (Array.isArray(stage.hints) && stage.hints.length > 0) {
+                const hints = stage.hints
+                    .filter((hint) => typeof hint === 'string' && hint.trim().length)
+                    .map((hint) => hint.trim());
+                hints.forEach((hint) => {
+                    if (/^ELEMENT\s+\d+/i.test(hint)) {
+                        elementLines.push(hint);
+                    } else {
+                        stageHints.push(hint);
+                    }
+                });
+            } else if (typeof stage.hint === 'string' && stage.hint.trim().length) {
+                stageHints = [stage.hint.trim()];
+            }
+        }
+        if (stageHints.length === 0) {
+            stageHints = buildHints(stage);
+        }
+        setElementInfo(stage, elementLines);
+    }
+
+    function setElementInfo(stage, elementLines) {
+        elementInfoText = '';
+        if (Array.isArray(elementLines) && elementLines.length > 0) {
+            elementInfoText = elementLines.join(' ');
+        } else if (stage && stage.element) {
+            const element = stage.element;
+            if (element.number && element.symbol && element.name) {
+                elementInfoText = `ELEMENT ${element.number} ${element.symbol}: ${element.name}.`;
+            }
+        }
+        if (elementInfoButton) {
+            elementInfoButton.disabled = !elementInfoText;
+        }
+        if (elementInfoBox) {
+            elementInfoBox.innerText = elementInfoText || 'NO ELEMENT INFO.';
+        }
+        hideElementInfo();
+    }
+
+    function stageNumberFromId(id) {
+        if (!id) return 0;
+        const parts = id.split('-');
+        const num = Number(parts[1]);
+        return Number.isFinite(num) ? num : 0;
+    }
+
+    function stageNumber(stage) {
+        if (stage && stage.element && Number.isFinite(stage.element.number)) {
+            return stage.element.number;
+        }
+        return stageNumberFromId(stage ? stage.id : '');
+    }
+
+    function buildStageIndex(stages) {
+        stageById = new Map();
+        tierStageIds = {};
+        tierIndexRanges = {};
+        coreStageIds = new Set();
+        stages.forEach((stage, index) => {
+            if (!stage || !stage.id) return;
+            stageById.set(stage.id, stage);
+            const tier = stage.tier || 1;
+            if (!tierStageIds[tier]) {
+                tierStageIds[tier] = [];
+                tierIndexRanges[tier] = { start: index, end: index };
+            }
+            tierStageIds[tier].push(stage.id);
+            tierIndexRanges[tier].end = index;
+        });
+        Object.keys(tierStageIds).forEach((tierKey) => {
+            const tier = Number(tierKey);
+            const stagesInTier = tierStageIds[tier]
+                .map((id) => stageById.get(id))
+                .filter(Boolean)
+                .sort((a, b) => stageNumber(a) - stageNumber(b));
+            if (stagesInTier.length > 0) {
+                coreStageIds.add(stagesInTier[0].id);
+            }
+        });
     }
 
     function canSkipStage() {
@@ -918,15 +1243,15 @@
 
     function handleSkip() {
         if (!canSkipStage()) {
-            addLog("> SKIP NOT AVAILABLE.");
+            addLog("> SKIP IS NOT READY YET.");
             return;
         }
         const stage = levels[currentStageIndex];
         levelActive = false;
         levelResult = 'skip';
-        statusText.innerText = "STAGE SKIPPED";
-        statusText.style.color = "#ff9900";
-        addLog("> STAGE SKIPPED.");
+        statusText.innerText = 'STAGE SKIPPED';
+        statusText.style.color = '#ff9900';
+        addLog('> STAGE SKIPPED.');
         markStageSkip(stage);
         advanceStage();
     }
@@ -953,13 +1278,13 @@
         let nextIndex = currentStageIndex + 1;
         if (nextIndex >= levels.length) {
             nextIndex = 0;
-            addLog("> PROTOCOL LOOP: STAGE RESET.");
+            addLog('> PROTOCOL LOOP: STAGE RESET.');
         }
         const currentStage = levels[currentStageIndex];
         const nextStage = levels[nextIndex];
         if (currentStage && nextStage && nextStage.tier > currentStage.tier) {
             if (!isTierUnlocked(nextStage.tier)) {
-                addLog("> MERGE GATE: CLEAR MORE STAGES.");
+                addLog('> MORE CLEARS NEEDED TO UNLOCK NEXT TIER.');
                 const revisitIndex = findRevisitIndex(currentStage.tier);
                 if (revisitIndex !== null) {
                     return revisitIndex;
@@ -974,6 +1299,183 @@
         const symbol = stage.element && stage.element.symbol ? stage.element.symbol : '';
         return symbol ? `S${num} ${symbol}` : `S${num}`;
     }
+
+    function navigateToStage(stageId) {
+        if (!stageId) return;
+        const stage = stageById.get(stageId);
+        if (!stage) return;
+        const tier = stage.tier || 1;
+        const entry = progress.stages[stage.id];
+        const isAccessible = entry && (entry.status === 'cleared' || entry.status === 'skipped');
+        if (!isAccessible && !isTierUnlocked(tier)) {
+            addLog(`> MAP LOCKED: TIER ${tier}.`);
+            return;
+        }
+        const targetIndex = levels.findIndex((entry) => entry && entry.id === stageId);
+        if (targetIndex < 0) return;
+        currentStageIndex = targetIndex;
+        nextOverlay.style.display = 'none';
+        loadStage(levels[currentStageIndex]);
+        closeMap();
+    }
+
+    function loadStage(stage) {
+        grid = stage.grid || { w: 5, h: 5 };
+        tileSize = canvas.width / grid.w;
+        canvas.height = canvas.width;
+
+        player = { x: stage.player[0], y: stage.player[1] };
+        shadow = { x: stage.shadow[0], y: stage.shadow[1] };
+        goalA = { x: stage.goals.a[0], y: stage.goals.a[1] };
+        goalB = { x: stage.goals.b[0], y: stage.goals.b[1] };
+
+        const stageId = stage.id || `stage-${currentStageIndex + 1}`;
+        wallsSet = coordsToSet(stage.walls || []);
+        slipsSet = coordsToSet(stage.slips || []);
+        portals = stage.portals || [];
+        forbiddenSet = coordsToSet(stage.forbidden || []);
+        inversionSet = coordsToSet(stage.inversion || []);
+        sameDirectionNextMove = false;
+        moveLimit = stage.moveLimit ?? null;
+        moveCount = 0;
+        setStageHints(stage);
+        hideHint();
+
+        levelActive = true;
+        levelResult = 'active';
+        nextOverlay.style.display = 'none';
+        addLog(`> STAGE LOADED: ${stageId}`);
+        statusText.innerText = stage.prompt || 'ALIGN QUANTUM NODES';
+        statusText.style.color = '#ff9900';
+        if (stageId === 'stage-1') {
+            addLog('> TIP: GREEN MOVES, RED MOVES OPPOSITE.');
+            addLog('> GOAL: PLACE BOTH ON TARGET FRAMES.');
+            addLog('> CONTROLS: SWIPE OR ARROW KEYS.');
+        }
+        if (stage.element) {
+            addLog(`> ELEMENT ${stage.element.number} ${stage.element.symbol} LOADED.`);
+        }
+        updateStageMeta(stage);
+        updateMoveLimitUI();
+        markStageStart(stage);
+        draw();
+    }
+
+    function advanceStage() {
+        if (!useLevelData || levels.length === 0) {
+            initRandomStage();
+            return;
+        }
+        if (levelResult === 'fail') {
+            loadStage(levels[currentStageIndex]);
+            return;
+        }
+        currentStageIndex = getNextStageIndex();
+        loadStage(levels[currentStageIndex]);
+    }
+
+    async function loadLevels() {
+        try {
+            const response = await fetch('levels.json', { cache: 'no-store' });
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+            const data = await response.json();
+            if (!data || !Array.isArray(data.stages) || data.stages.length === 0) {
+                throw new Error('Invalid level data');
+            }
+            levels = data.stages;
+            useLevelData = true;
+            currentStageIndex = 0;
+            addLog('> LEVEL DATA LOADED.');
+            levels = shuffleLevelsByTier(levels);
+            buildStageIndex(levels);
+            loadProgress();
+            initProgress(levels);
+
+            if (launchContext.missionId) {
+                const directIndex = levels.findIndex((stage) => stage.id === launchContext.missionId);
+                if (directIndex >= 0) {
+                    currentStageIndex = directIndex;
+                    addLog(`> DIRECT ENTRY: ${launchContext.missionId}`);
+                } else {
+                    addLog(`> DIRECT ENTRY NOT FOUND: ${launchContext.missionId}`);
+                }
+            } else if (progress.currentStageId) {
+                const savedIndex = levels.findIndex((stage) => stage.id === progress.currentStageId);
+                if (savedIndex >= 0) {
+                    currentStageIndex = savedIndex;
+                }
+            }
+
+            loadStage(levels[currentStageIndex]);
+        } catch (err) {
+            useLevelData = false;
+            addLog('> STAGE DATA COULD NOT LOAD. STARTING PRACTICE MODE.');
+            if (location.protocol === 'file:') {
+                addLog('> TIP: OPEN THROUGH LOCAL SERVER FOR JSON STAGES.');
+            }
+            initRandomStage();
+        }
+    }
+
+    function shuffleLevelsByTier(stages) {
+        const openingIds = ['stage-1', 'stage-2', 'stage-3'];
+        const opening = openingIds.map(id => stages.find(stage => stage.id === id)).filter(Boolean);
+        const grouped = {};
+        for (const stage of stages) {
+            if (opening.includes(stage)) continue;
+            const tier = stage.tier || 1;
+            if (!grouped[tier]) grouped[tier] = [];
+            grouped[tier].push(stage);
+        }
+        const tiers = Object.keys(grouped).map(Number).sort((a, b) => a - b);
+        const shuffled = [...opening];
+        for (const tier of tiers) {
+            const group = grouped[tier];
+            for (let i = group.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [group[i], group[j]] = [group[j], group[i]];
+            }
+            shuffled.push(...group);
+        }
+        return shuffled;
+    }
+
+    Object.assign(window, {
+        initRandomStage,
+        buildHints,
+        setStageHints,
+        setElementInfo,
+        stageNumberFromId,
+        stageNumber,
+        buildStageIndex,
+        canSkipStage,
+        updateSkipUI,
+        startSkipTimer,
+        handleSkip,
+        findRevisitIndex,
+        getNextStageIndex,
+        stageLabel,
+        navigateToStage,
+        loadStage,
+        advanceStage,
+        loadLevels,
+        shuffleLevelsByTier
+    });
+
+    app.stageFlow = {
+        loadLevels,
+        loadStage,
+        advanceStage
+    };
+})();
+
+</script>
+<script>
+// Rendering + UI presentation.
+(function initRenderLayer() {
+    const app = window.TangleOps = window.TangleOps || {};
 
     function renderNode(stage, tierUnlocked) {
         const classes = ['node', 'map-item'];
@@ -1007,35 +1509,16 @@
             });
 
         if (cleared.length === 0) {
-            mapContent.innerHTML = `<div class="map-empty">NO HISTORY YET.</div>`;
+            mapContent.innerHTML = '<div class="map-empty">NO HISTORY YET.</div>';
             return;
         }
 
-        let html = `<div class="map-timeline">`;
+        let html = '<div class="map-timeline">';
         cleared.forEach((item) => {
             html += renderNode(item.stage, true);
         });
-        html += `</div>`;
+        html += '</div>';
         mapContent.innerHTML = html;
-    }
-
-    function navigateToStage(stageId) {
-        if (!stageId) return;
-        const stage = stageById.get(stageId);
-        if (!stage) return;
-        const tier = stage.tier || 1;
-        const entry = progress.stages[stage.id];
-        const isAccessible = entry && (entry.status === 'cleared' || entry.status === 'skipped');
-        if (!isAccessible && !isTierUnlocked(tier)) {
-            addLog(`> MAP LOCKED: TIER ${tier}.`);
-            return;
-        }
-        const targetIndex = levels.findIndex((entry) => entry && entry.id === stageId);
-        if (targetIndex < 0) return;
-        currentStageIndex = targetIndex;
-        nextOverlay.style.display = 'none';
-        loadStage(levels[currentStageIndex]);
-        closeMap();
     }
 
     function openMap() {
@@ -1100,11 +1583,11 @@
     function updateMoveLimitUI() {
         if (!moveText || !moveFill) return;
         if (moveLimit === null) {
-            moveText.innerText = "MOVES: ∞";
-            moveText.style.color = "#00ff41";
+            moveText.innerText = 'MOVES: ∞';
+            moveText.style.color = '#00ff41';
             moveText.classList.remove('danger');
-            moveFill.style.width = "100%";
-            moveFill.style.background = "#00ff41";
+            moveFill.style.width = '100%';
+            moveFill.style.background = '#00ff41';
             moveFill.classList.remove('danger');
             return;
         }
@@ -1112,10 +1595,10 @@
         const percent = moveLimit > 0 ? (remaining / moveLimit) * 100 : 0;
         const danger = remaining <= Math.max(3, Math.ceil(moveLimit * 0.15));
         moveText.innerText = `MOVES LEFT: ${remaining}`;
-        moveText.style.color = danger ? "#ff3333" : "#ff9900";
+        moveText.style.color = danger ? '#ff3333' : '#ff9900';
         moveText.classList.toggle('danger', danger);
         moveFill.style.width = `${percent}%`;
-        moveFill.style.background = danger ? "#ff3333" : "#ff9900";
+        moveFill.style.background = danger ? '#ff3333' : '#ff9900';
         moveFill.classList.toggle('danger', danger);
     }
 
@@ -1123,71 +1606,13 @@
         if (!stageText || !elementText) return;
         const total = levels.length || 0;
         const displayIndex = total ? currentStageIndex + 1 : 0;
-        stageText.innerText = total ? `STAGE ${displayIndex} / ${total}` : "STAGE --";
+        stageText.innerText = total ? `STAGE ${displayIndex} / ${total}` : 'STAGE --';
         if (stage && stage.element) {
             const el = stage.element;
             elementText.innerText = `ELEMENT ${el.number}: ${el.symbol} (${el.name})`;
         } else {
-            elementText.innerText = "ELEMENT --";
+            elementText.innerText = 'ELEMENT --';
         }
-    }
-
-    function loadStage(stage) {
-            grid = stage.grid || { w: 5, h: 5 };
-            tileSize = canvas.width / grid.w;
-            canvas.height = canvas.width;
-        canvas.height = canvas.width;
-
-        player = { x: stage.player[0], y: stage.player[1] };
-        shadow = { x: stage.shadow[0], y: stage.shadow[1] };
-        goalA = { x: stage.goals.a[0], y: stage.goals.a[1] };
-        goalB = { x: stage.goals.b[0], y: stage.goals.b[1] };
-
-        const stageId = stage.id || `stage-${currentStageIndex + 1}`;
-        wallsSet = coordsToSet(stage.walls || []);
-        slipsSet = coordsToSet(stage.slips || []);
-        portals = stage.portals || [];
-        forbiddenSet = coordsToSet(stage.forbidden || []);
-        inversionSet = coordsToSet(stage.inversion || []);
-        sameDirectionNextMove = false;
-        moveLimit = stage.moveLimit ?? null;
-        moveCount = 0;
-        setStageHints(stage);
-        hideHint();
-
-        levelActive = true;
-        levelResult = 'active';
-        nextOverlay.style.display = 'none';
-        addLog(`> STAGE LOADED: ${stageId}`);
-        statusText.innerText = stageId === 'stage-1'
-            ? "TUTORIAL: ALIGN BOTH TARGETS"
-            : "ALIGN QUANTUM NODES";
-        statusText.style.color = "#ff9900";
-        if (stageId === 'stage-1') {
-            addLog("> TIP: GREEN MOVES, RED MOVES OPPOSITE.");
-            addLog("> GOAL: PLACE BOTH ON TARGET FRAMES.");
-            addLog("> CONTROLS: SWIPE OR ARROW KEYS.");
-        }
-        if (stage.element) {
-            addLog(`> ELEMENT ${stage.element.number} ${stage.element.symbol} LOADED.`);
-        }
-        updateStageMeta(stage);
-        updateMoveLimitUI();
-        markStageStart(stage);
-        draw();
-    }
-
-    function advanceStage() {
-        if (!useLevelData || levels.length === 0) {
-            initRandomStage();
-            return;
-        }
-        if (levelResult === 'fail') {
-            loadStage(levels[currentStageIndex]);
-            return;
-        }
-        currentStageIndex = getNextStageIndex();
-        loadStage(levels[currentStageIndex]);
     }
 
     function draw() {
@@ -1209,14 +1634,12 @@
             ctx.stroke();
         }
 
-        // Walls
         ctx.fillStyle = '#1b1b1b';
         for (const key of wallsSet) {
             const [x, y] = key.split(',').map(Number);
             ctx.fillRect(x * tileSize, y * tileSize, tileSize, tileSize);
         }
 
-        // Slip tiles
         ctx.strokeStyle = '#00b3ff';
         ctx.lineWidth = 2;
         for (const key of slipsSet) {
@@ -1224,7 +1647,6 @@
             ctx.strokeRect(x * tileSize + 6, y * tileSize + 6, tileSize - 12, tileSize - 12);
         }
 
-        // Forbidden tiles
         ctx.strokeStyle = '#ff9900';
         ctx.lineWidth = 2;
         for (const key of forbiddenSet) {
@@ -1237,7 +1659,6 @@
             ctx.stroke();
         }
 
-        // Inversion tiles
         ctx.strokeStyle = '#ff66cc';
         ctx.lineWidth = 2;
         for (const key of inversionSet) {
@@ -1254,7 +1675,6 @@
             ctx.stroke();
         }
 
-        // Portals
         ctx.strokeStyle = '#ff9900';
         ctx.lineWidth = 2;
         for (const pair of portals) {
@@ -1268,7 +1688,6 @@
             }
         }
 
-        // Goals
         const goalInset = tileSize * 0.15;
         ctx.strokeStyle = '#00ff41';
         ctx.lineWidth = 3;
@@ -1277,14 +1696,81 @@
         ctx.strokeStyle = '#ff3333';
         ctx.strokeRect(goalB.x * tileSize + goalInset, goalB.y * tileSize + goalInset, tileSize - goalInset * 2, tileSize - goalInset * 2);
 
-        // Player and Shadow
         const pad = tileSize * 0.22;
         ctx.fillStyle = '#00ff41';
         ctx.fillRect(player.x * tileSize + pad, player.y * tileSize + pad, tileSize - pad * 2, tileSize - pad * 2);
 
         ctx.fillStyle = '#ff3333';
         ctx.fillRect(shadow.x * tileSize + pad, shadow.y * tileSize + pad, tileSize - pad * 2, tileSize - pad * 2);
+
+        if (useLevelData && levels[currentStageIndex]?.id === 'stage-1' && moveCount === 0) {
+            ctx.save();
+            ctx.fillStyle = '#111';
+            ctx.font = `bold ${Math.round(tileSize * 0.42)}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('→', (player.x + 0.5) * tileSize, (player.y + 0.5) * tileSize);
+            ctx.fillText('←', (shadow.x + 0.5) * tileSize, (shadow.y + 0.5) * tileSize);
+            ctx.restore();
+        }
     }
+
+    function checkWin() {
+        if (player.x === goalA.x && player.y === goalA.y &&
+            shadow.x === goalB.x && shadow.y === goalB.y) {
+            levelActive = false;
+            levelResult = 'win';
+            statusText.innerText = 'SYNC COMPLETE - SWIPE UP';
+            statusText.style.color = '#00ff41';
+            addLog('SUCCESS: NODES LINKED.');
+            markStageClear(levels[currentStageIndex]);
+            updateSkipUI();
+
+            setTimeout(() => {
+                nextOverlay.style.display = 'flex';
+            }, 300);
+        }
+    }
+
+    function addLog(msg) {
+        const div = document.createElement('div');
+        div.className = 'log-entry';
+        div.innerText = msg;
+        logConsole.prepend(div);
+        if (logConsole.children.length > 5) {
+            logConsole.removeChild(logConsole.lastChild);
+        }
+    }
+
+    Object.assign(window, {
+        renderNode,
+        renderMap,
+        openMap,
+        closeMap,
+        toggleMap,
+        showHint,
+        hideHint,
+        showElementInfo,
+        hideElementInfo,
+        updateMoveLimitUI,
+        updateStageMeta,
+        draw,
+        checkWin,
+        addLog
+    });
+
+    app.render = {
+        draw,
+        addLog,
+        renderMap
+    };
+})();
+
+</script>
+<script>
+// Input + move resolution.
+(function initInputLayer() {
+    const app = window.TangleOps = window.TangleOps || {};
 
     function move(dx, dy) {
         if (!levelActive) return;
@@ -1299,19 +1785,19 @@
         let nextS = { x: shadow.x + shadowDx, y: shadow.y + shadowDy };
 
         if (!inBounds(nextP)) {
-            addLog("ERROR: BOUNDARY COLLISION (A)");
+            addLog('MOVE BLOCKED: OUTSIDE GRID (A).');
             return;
         }
         if (!inBounds(nextS)) {
-            addLog("ERROR: BOUNDARY COLLISION (B)");
+            addLog('MOVE BLOCKED: OUTSIDE GRID (B).');
             return;
         }
         if (isBlockedForPlayer(nextP)) {
-            addLog("ERROR: WALL COLLISION (A)");
+            addLog('MOVE BLOCKED: WALL OR FORBIDDEN TILE (A).');
             return;
         }
         if (isBlockedForShadow(nextS)) {
-            addLog("ERROR: WALL COLLISION (B)");
+            addLog('MOVE BLOCKED: WALL COLLISION (B).');
             return;
         }
 
@@ -1356,11 +1842,11 @@
         if (moveLimit !== null && moveCount > moveLimit) {
             levelActive = false;
             levelResult = 'fail';
-            statusText.innerText = "MOVE LIMIT HIT";
-            statusText.style.color = "#ff3333";
-            addLog("FAIL: MOVE LIMIT EXCEEDED.");
+            statusText.innerText = 'MOVE LIMIT HIT';
+            statusText.style.color = '#ff3333';
+            addLog('MISSION FAILED: MOVE LIMIT EXCEEDED.');
             stageFailCount += 1;
-            markStageFail(levels[currentStageIndex]);
+            markStageFail(levels[currentStageIndex], 'move_limit');
             updateSkipUI();
             updateMoveLimitUI();
             return;
@@ -1368,96 +1854,13 @@
 
         addLog(`> MOVE(${dx}, ${dy}) | ENTANGLEMENT: OK`);
         if (portalUsed) {
-            addLog("> PORTAL WARP.");
+            addLog('> PORTAL WARP.');
         }
         draw();
         checkWin();
     }
 
-    function checkWin() {
-        if (player.x === goalA.x && player.y === goalA.y &&
-            shadow.x === goalB.x && shadow.y === goalB.y) {
-
-            levelActive = false;
-            levelResult = 'win';
-            statusText.innerText = "SYNC COMPLETE - SWIPE UP";
-            statusText.style.color = "#00ff41";
-            addLog("SUCCESS: NODES LINKED.");
-            markStageClear(levels[currentStageIndex]);
-            updateSkipUI();
-
-            setTimeout(() => {
-                nextOverlay.style.display = 'flex';
-            }, 300);
-        }
-    }
-
-    function addLog(msg) {
-        const div = document.createElement('div');
-        div.className = 'log-entry';
-        div.innerText = msg;
-        logConsole.prepend(div);
-        if (logConsole.children.length > 5) {
-            logConsole.removeChild(logConsole.lastChild);
-        }
-    }
-
-    async function loadLevels() {
-        try {
-            const response = await fetch('levels.json', { cache: 'no-store' });
-            if (!response.ok) {
-                throw new Error(`HTTP ${response.status}`);
-            }
-            const data = await response.json();
-            if (!data || !Array.isArray(data.stages) || data.stages.length === 0) {
-                throw new Error('Invalid level data');
-            }
-            levels = data.stages;
-            useLevelData = true;
-            currentStageIndex = 0;
-            addLog("> LEVEL DATA LOADED.");
-            levels = shuffleLevelsByTier(levels);
-            buildStageIndex(levels);
-            loadProgress();
-            initProgress(levels);
-            if (progress.currentStageId) {
-                const savedIndex = levels.findIndex((stage) => stage.id === progress.currentStageId);
-                if (savedIndex >= 0) {
-                    currentStageIndex = savedIndex;
-                }
-            }
-            loadStage(levels[currentStageIndex]);
-        } catch (err) {
-            useLevelData = false;
-            addLog("> LEVEL DATA LOAD FAILED. RANDOM MODE.");
-            if (location.protocol === 'file:') {
-                addLog("> TIP: RUN A LOCAL SERVER TO LOAD JSON.");
-            }
-            initRandomStage();
-        }
-    }
-
-    function shuffleLevelsByTier(stages) {
-        const grouped = {};
-        for (const stage of stages) {
-            const tier = stage.tier || 1;
-            if (!grouped[tier]) grouped[tier] = [];
-            grouped[tier].push(stage);
-        }
-        const tiers = Object.keys(grouped).map(Number).sort((a, b) => a - b);
-        const shuffled = [];
-        for (const tier of tiers) {
-            const group = grouped[tier];
-            for (let i = group.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                [group[i], group[j]] = [group[j], group[i]];
-            }
-            shuffled.push(...group);
-        }
-        return shuffled;
-    }
-
-    // Input Listeners
+    // Input listeners
     document.addEventListener('keydown', (e) => {
         if (e.key === 'h' || e.key === 'H') {
             showHint();
@@ -1478,7 +1881,7 @@
             }
             return;
         }
-        switch(e.key) {
+        switch (e.key) {
             case 'ArrowUp': move(0, -1); break;
             case 'ArrowDown': move(0, 1); break;
             case 'ArrowLeft': move(-1, 0); break;
@@ -1543,12 +1946,24 @@
             const stageId = node.getAttribute('data-stage-id');
             if (!stageId) return;
             if (node.classList.contains('locked')) {
-                addLog("> MAP LOCKED: CLEAR PREVIOUS TIER.");
+                addLog('> MAP LOCKED: CLEAR PREVIOUS TIER.');
                 return;
             }
             navigateToStage(stageId);
         });
     }
+
+    window.addEventListener('pagehide', () => {
+        emitSessionEnd('pagehide');
+    });
+    window.addEventListener('beforeunload', () => {
+        emitSessionEnd('beforeunload');
+    });
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+            emitSessionEnd('visibilitychange_hidden');
+        }
+    });
 
     if (mapPanel) {
         mapPanel.addEventListener('click', (e) => {
@@ -1556,7 +1971,6 @@
         });
     }
 
-    // Touch Handling (Swipe for Move AND Shorts transition)
     document.addEventListener('touchstart', (e) => {
         touchStartX = e.changedTouches[0].screenX;
         touchStartY = e.changedTouches[0].screenY;
@@ -1574,7 +1988,6 @@
         const absX = Math.abs(diffX);
         const absY = Math.abs(diffY);
 
-        // Transition Logic (When Level Cleared)
         if (!levelActive) {
             const isSwipeUp = absY > 50 && diffY < 0;
             const isTap = absX < 10 && absY < 10;
@@ -1585,21 +1998,40 @@
             return;
         }
 
-        // Gameplay Move Logic
-        if (Math.max(absX, absY) > 30) { // Threshold
+        if (Math.max(absX, absY) > 30) {
             if (absX > absY) {
-                // Horizontal
                 diffX > 0 ? move(1, 0) : move(-1, 0);
             } else {
-                // Vertical
                 diffY > 0 ? move(0, 1) : move(0, -1);
             }
         }
     }
 
-    // Start
-    addLog("> SYSTEM READY. AWAITING COMMAND.");
+    Object.assign(window, {
+        move,
+        handleSwipe
+    });
+
+    app.input = {
+        move,
+        handleSwipe
+    };
+})();
+
+</script>
+<script>
+// Bootstrap.
+(function bootstrapTangleOps() {
+    const app = window.TangleOps = window.TangleOps || {};
+    if (app.initialized) return;
+    app.initialized = true;
+
+    addLog('> SYSTEM READY. AWAITING COMMAND.');
     loadLevels();
+})();
+
 </script>
 </body>
 </html>
+
+
