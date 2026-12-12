@@ -55,10 +55,12 @@ Tangle-Ops는 격자형 퍼즐 게임입니다. 녹색 유닛을 움직이면 �
 - 스킵: 실패 4회 또는 2분 30초 경과 시 SKIP 표시 (티어당 최대 3개, 핵심 스테이지는 스킵 불가)
 
 ## 진행 방식
-- 수소부터 네온까지 첫 10판은 이동 제한 없이 순서대로 연습합니다. 벽에 막히면 움직이지 못한 말에 흰 테두리가 생깁니다. 안내문의 화살표는 그 말이 움직이려던 방향입니다. 이후 순서는 처음 한 번 난이도별로 섞어 이 브라우저에 저장합니다. 진행 중인 판은 다시 열면 처음 위치에서 시작합니다. 성공 직후 나갔다면 아직 풀지 않은 판으로 이어집니다.
+- 수소부터 네온까지 첫 10판은 이동 제한 없이 순서대로 연습합니다. 벽에 막히면 움직이지 못한 말에 흰 테두리가 생깁니다. 안내문의 화살표는 그 말이 움직이려던 방향입니다. 이후에는 처음 한 번 난이도별로 섞고 최단 이동 수가 갑자기 늘어나는 구간을 줄여 이 브라우저에 저장합니다. 이미 저장된 순서는 유지됩니다. 진행 중인 판은 다시 열면 처음 위치에서 시작합니다. 성공 직후 나갔다면 아직 풀지 않은 판으로 이어집니다.
+- 11판부터는 게임판에 그 판의 규칙 하나가 표시됩니다. ‘사용법’을 열면 해당 판의 특수 칸 규칙을 함께 볼 수 있습니다.
 - 성공 화면의 탐사선은 서로 다른 원소를 모을 때마다 지구에 가까워집니다. ‘귀환 신호’는 전체 119개 중 모은 수를, ‘다음 교신’은 다음 메시지까지 남은 수를 보여 줍니다.
 - 첫 원소와 이후 10개 단위로 새 교신이 열립니다. 110개 이후에는 9개를 더 모으면 됩니다. 원소 도감의 ‘교신 기록’에서 받은 메시지를 다시 읽을 수 있습니다. 같은 판을 다시 풀어도 수집 수는 늘지 않습니다.
 - 탐사선의 기록을 복원하는 이야기입니다. 서로 다른 119판을 모두 클리어하면 귀환 엔딩이 열립니다. 건너뛴 판은 도감에서 다시 도전할 수 있습니다. 마지막 판을 마치면 미수집 판을 먼저 찾습니다.
+- 첫 귀환 화면과 완성한 도감에서 최고 기록 기준으로 모은 별과 별 3개를 달성한 판 수를 확인하세요. 별점이 없는 예전 기록은 ‘등급 미정’으로 따로 표시됩니다. ‘교신 다시 보기’로 마지막 교신부터 읽을 수 있습니다.
 - 결과 화면에서 이번 기록과 최소 이동 수를 비교하고 다시 도전할 수 있습니다. 119번째 원소는 게임 속 가상 기록입니다.
 - JSON 로드 실패 시 랜덤 스테이지로 진행됩니다.
 - 수소에서는 두 말에 표시된 화살표로 첫 이동 방향을 확인할 수 있습니다. 리튬에서는 파란 타일에 올라간 말이 한 칸 더 미끄러집니다.
@@ -121,9 +123,11 @@ Reduced motion shows the final positions immediately. A converging chime signals
 - Skip: appears after 4 fails or 2.5 minutes (max 3 per tier, core stages cannot be skipped)
 
 ## Stage Progression
-- The first ten puzzles from Hydrogen through Neon are ordered and untimed with unlimited moves. If a wall blocks a piece, a white outline marks it. The arrow in the message shows which way that piece tried to move. Later puzzles shuffle once per tier and keep that order in this browser. Unfinished puzzles restart at their initial positions. After a win, reopening continues with a missing entry.
+- The first ten puzzles from Hydrogen through Neon are ordered and untimed with unlimited moves. If a wall blocks a piece, a white outline marks it. The arrow in the message shows which way that piece tried to move. Later puzzles shuffle once per tier, with nearby swaps to reduce sudden jumps in required moves. Existing saved orders stay the same in this browser. Unfinished puzzles restart at their initial positions. After a win, reopening continues with a missing entry.
+- From puzzle 11, look for a rule on the board. Open How to play to see all the special tiles used in that puzzle.
 - Each new element brings the probe closer to Earth. The return signal counts distinct elements out of 119. The next transmission counter shows how many more you need for another message.
 - Unlock a transmission on your first entry, every ten entries through 110, and at 119. Read past messages in the Archive’s Signal log. Replays do not increase the collection count.
+- The first homecoming and the completed Archive show stars earned and perfect clears from your best records. Older entries without ratings are counted separately as unrated. Select Signal log to read the latest message first.
 - Restore all 119 distinct entries to bring the probe home. Skipped puzzles do not count until cleared. At the end of the sequence, unfinished puzzles come first. The 119th element is fictional in this story.
 - Compare the current move count with your best and replay from the result screen.
 - If JSON loading fails, the game uses random stages.
