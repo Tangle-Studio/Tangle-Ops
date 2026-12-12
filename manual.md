@@ -12,11 +12,15 @@ Tangle-Ops는 격자형 퍼즐 게임입니다. 녹색 유닛을 움직이면 �
 ## 실패 조건
 - 격자 밖 이동 시도는 차단됨
 - 벽에 충돌하는 이동은 차단됨
-- 이동 제한이 있는 스테이지에서 제한 초과 시 실패
+- 마지막 이동으로 두 말이 목표에 도착하면 성공합니다. 목표에 도착하지 못하면 바로 다시 시작할 수 있습니다.
   - 상단에 남은 이동 수가 표시됨
 
 ## 조작 방법
+한 수 되돌리기(Z)는 두 말의 위치와 남은 이동 수, 반전 효과를 복원합니다. 길이 막히면 다시 시작(R)으로 현재 판을 처음부터 시도할 수 있습니다.
+
 처음 열면 연습판이 먼저 나타납니다. 오른쪽 버튼, 스와이프, 방향키 중 하나로 두 말을 함께 움직여 보세요. ‘게임 시작’을 누르면 저장된 판이나 첫 판으로 들어갑니다. ‘사용법’에서 언제든 다시 연습할 수 있습니다. 수소와 헬륨의 ‘힌트’는 현재 위치에서 갈 방향과 칸 수를 알려줍니다.
+
+기기에서 동작 줄이기를 켜면 이동·결합 애니메이션 없이 도착 위치를 즉시 표시합니다.
 
 ### 효과음
 처음에는 무음입니다. 연습판이나 게임판에서 ‘소리 꺼짐’을 눌러 효과음을 켜세요. 선택은 이 브라우저에 저장됩니다.
@@ -24,12 +28,13 @@ Tangle-Ops는 격자형 퍼즐 게임입니다. 녹색 유닛을 움직이면 �
 | 상황 | 들리는 소리 | 전달하는 정보 |
 | --- | --- | --- |
 | 일반 이동·연습 | 서로 다가가는 두 음 | 한 번의 조작에 두 말이 반응함 |
+| 두 말이 만날 때 | 높은 음과 낮은 음이 한 음으로 모임 | 두 말이 한 칸에 겹침 |
 | 막힌 이동 | 짧게 낮아지는 저음 | 위치가 바뀌지 않음 |
 | 미끄러짐 | 이어서 올라가는 두 음 | 한 칸 추가로 이동함 |
 | 포털·반전 | 크게 뛰었다 내려오는 음 / 나란히 올라가는 두 음 | 위치 또는 다음 이동 방향이 바뀜 |
 | 성공·실패 | 맑게 올라가는 세 음 / 낮아지는 두 음 | 이번 판의 결과 |
 
-같은 수에서 여러 일이 생기면 결과음, 포털, 미끄러짐, 반전, 일반 이동 순으로 하나만 재생합니다.
+같은 수에서 여러 일이 생기면 결과음, 포털, 미끄러짐, 반전, 겹침, 일반 이동 순으로 하나만 재생합니다.
 
 ### 데스크톱(키보드)
 - 위: 방향키 ↑
@@ -45,16 +50,19 @@ Tangle-Ops는 격자형 퍼즐 게임입니다. 녹색 유닛을 움직이면 �
 - 스테이지 클리어 후 위로 스와이프 또는 탭: 다음 스테이지
 - 힌트 보기: `H` 키, 상단 상태 텍스트 롱프레스, 또는 HINT 버튼 (클리어용 힌트)
 - 엘리먼트 정보: ELEMENT 옆 `?` 버튼 (상단 팝업)
-- 힌트는 여러 번 호출하면 순환 표시됨
-- 인덱스 맵: `M` 키 또는 MAP 버튼, 클리어/스킵한 스테이지만 표시(최근 기록 순, 스킵은 브랜치로 표시)
+- 현재 위치에 따라 힌트가 달라집니다. 리튬에서는 두 번째 힌트가 다음 방향을 알려 줍니다.
+- 원소 도감(M)에서 원소 번호, 수집 상태와 최소 이동 수를 확인합니다. 수집했거나 건너뛴 원소를 선택하면 해당 퍼즐을 다시 시작합니다.
 - 스킵: 실패 4회 또는 2분 30초 경과 시 SKIP 표시 (티어당 최대 3개, 핵심 스테이지는 스킵 불가)
 
 ## 진행 방식
-- 처음 시작하면 수소, 헬륨, 리튬 순서로 플레이합니다. 이후에는 난이도 구간 안에서 순서가 섞입니다.
-- 캠페인은 총 119 스테이지이며, 마지막 클리어 후 처음으로 돌아갑니다.
+- 수소부터 네온까지 첫 10판은 이동 제한 없이 순서대로 연습합니다. 리튬에서는 힌트를 한 번 더 누르면 다음 방향을 볼 수 있습니다. 이후 11판부터 난이도 구간별로 순서가 섞입니다.
+- 탐사선의 기록을 복원하는 이야기입니다. 서로 다른 119판을 모두 클리어하면 귀환 엔딩이 열립니다. 건너뛴 판은 도감에서 다시 도전할 수 있습니다. 마지막 판을 마치면 미수집 판을 먼저 찾습니다.
+- 결과 화면에서 이번 기록과 최소 이동 수를 비교하고 다시 도전할 수 있습니다. 119번째 원소는 게임 속 가상 기록입니다.
 - JSON 로드 실패 시 랜덤 스테이지로 진행됩니다.
 - 수소에서는 두 말에 표시된 화살표로 첫 이동 방향을 확인할 수 있습니다. 리튬에서는 파란 타일에 올라간 말이 한 칸 더 미끄러집니다.
 - 상단에 남은 이동 수 바가 표시됩니다.
+
+두 말이 한 칸에 있으면 초록과 빨강을 반씩 표시합니다. 막힌 입력은 이동 수나 반전 효과를 소모하지 않습니다.
 
 ## 특수 타일(있는 경우)
 - 벽: 이동 불가
@@ -65,7 +73,7 @@ Tangle-Ops는 격자형 퍼즐 게임입니다. 녹색 유닛을 움직이면 �
 
 ## 팁
 - 녹색 유닛과 빨간 유닛을 동시에 계획하세요.
-- 가장자리로 빨간 유닛 위치를 조절하세요.
+- 한 말이 가장자리에 닿아 멈추면 다른 방향으로 움직이거나 한 수 되돌려 보세요.
 
 ---
 
@@ -82,13 +90,15 @@ units on their target frames at the same time.
 ## Failure Conditions
 - If a move would go out of bounds, the move is blocked.
 - If a move would hit a wall, the move is blocked.
-- In stages with a move limit, exceeding the limit fails the stage.
+- Reaching both goals on the last move counts as a win. Otherwise the puzzle ends on that move.
   - Remaining moves are shown at the top.
 
 ## Controls
+Undo (Z) restores both pieces, the move count and any pending inversion. Restart (R) starts this puzzle again.
+
 On the first visit, try a right swipe, the right arrow key or the practice button, then select Start game. How to play reopens the rehearsal without changing your puzzle. Hydrogen and Helium hints give a direction and distance from your current position.
 
-Sound starts muted. Toggle it in the guide or game. Short synthesized cues distinguish moves, blocks, slides, portals, inversions and the end of a puzzle. Your preference is saved in this browser.
+Reduced motion shows the final positions immediately. A converging chime signals when the pieces meet. Sound starts muted. Toggle it in the guide or game. Short synthesized cues distinguish moves, blocks, slides, portals, inversions and the end of a puzzle. Your preference is saved in this browser.
 
 ### Desktop (Keyboard)
 - Move Up: Arrow Up
@@ -104,16 +114,19 @@ Sound starts muted. Toggle it in the guide or game. Short synthesized cues disti
 - After clearing a stage, swipe up or tap to go to the next stage
 - Show hint: press `H`, long-press the top status text, or tap HINT (clear hints)
 - Element info: tap the `?` button next to ELEMENT (top popup)
-- Repeat hint triggers to cycle through multiple hints
-- Index map: press `M` or tap MAP, shows cleared/skipped stages only (newest first, skipped shown as branches)
+- Ask twice in Lithium for the next direction.
+- Archive (M) shows every element, its status and your best move count. Select a recovered or skipped entry to play it again.
 - Skip: appears after 4 fails or 2.5 minutes (max 3 per tier, core stages cannot be skipped)
 
 ## Stage Progression
-- A new game opens with Hydrogen, Helium, and Lithium in order. Later stages shuffle within each difficulty tier.
-- The campaign has 119 stages and loops back to the first after the final stage.
+- The first ten puzzles from Hydrogen through Neon are ordered and untimed with unlimited moves. In Lithium, ask twice for a direction. Later stages shuffle within each difficulty tier.
+- Restore all 119 distinct entries to bring the probe home. Skipped puzzles do not count until cleared. At the end of the sequence, unfinished puzzles come first. The 119th element is fictional in this story.
+- Compare the current move count with your best and replay from the result screen.
 - If JSON loading fails, the game uses random stages.
 - In Hydrogen, arrows on both units preview the first move. In Lithium, a unit landing on blue slides one extra square.
 - A move limit bar appears at the top when active.
+
+When both pieces share a square, each color fills one half. A blocked input preserves the move count and any pending inversion.
 
 ## Special Tiles (if present)
 - Wall: blocks movement.
@@ -124,4 +137,4 @@ Sound starts muted. Toggle it in the guide or game. Short synthesized cues disti
 
 ## Tips
 - Plan both units together, not just the green one.
-- Use the edges to control the red unit’s position.
+- If one piece is blocked by the edge, try another direction or undo your last step.
