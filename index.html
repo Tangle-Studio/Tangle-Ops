@@ -308,6 +308,21 @@
         }
         #win-title { font-size: clamp(22px, 6vw, 30px); margin: 0; }
         #win-story { color: #d7ede1; max-width: 30ch; word-break: keep-all; }
+        .signal-goal {
+            color: #8affac;
+            font: 14px/1.5 system-ui, sans-serif;
+            font-variant-numeric: tabular-nums;
+        }
+        #signal-log { margin: 8px 0; }
+        #signal-log summary { cursor: pointer; padding: 10px 0; color: #8affac; }
+        #signal-messages { margin: 0; padding: 0; list-style: none; }
+        #signal-messages li {
+            padding: 8px 0;
+            border-top: 1px solid #32483a;
+            word-break: keep-all;
+        }
+        #signal-messages strong { color: #8affac; margin-right: 8px; }
+        #map-overlay, #signal-log, #signal-messages, #signal-messages li { touch-action: pan-y; }
         #win-record { color: #fff; font-variant-numeric: tabular-nums; }
         #win-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
         #win-next { background: #8affac; color: #082413; }
@@ -356,7 +371,7 @@
     <div id="game-container">
         <div id="ui-layer">
             <div class="title">TANGLE-OPS: PROTOCOL</div>
-            <div class="status" id="status-text">WAITING FOR INPUT...</div>
+            <div class="status" id="status-text" role="status">WAITING FOR INPUT...</div>
             <div id="stage-meta">
                 <div id="stage-text">STAGE -- / --</div>
                 <div id="element-row">
@@ -403,15 +418,21 @@
                     <h2 id="map-title"></h2>
                     <button class="ui-btn" id="map-close" autofocus>Close</button>
                 </header>
+                <div id="map-goal" class="signal-goal"></div>
+                <details id="signal-log">
+                    <summary id="signal-summary"></summary>
+                    <ol id="signal-messages"></ol>
+                </details>
                 <div id="map-note"></div>
                 <div id="map-content"></div>
             </div>
         </dialog>
 
-        <div id="next-overlay" role="dialog" aria-labelledby="win-title" aria-describedby="win-story win-record">
+        <div id="next-overlay" role="dialog" aria-labelledby="win-title" aria-describedby="win-story win-goal win-record">
             <h2 id="win-title"></h2>
             <div id="win-record"></div>
             <div id="win-story"></div>
+            <div id="win-goal" class="signal-goal"></div>
             <div id="win-actions">
                 <button class="ui-btn" id="win-next"></button>
                 <button class="ui-btn" id="win-replay"></button>
@@ -1337,43 +1358,19 @@
         advanceStage();
     }
 
-    function findRevisitIndex(tier) {
-        const range = tierIndexRanges[tier];
-        if (!range) return null;
-        for (let i = range.start; i <= range.end; i++) {
-            const stage = levels[i];
-            if (!stage || !stage.id) continue;
-            const status = getStageStatus(stage.id);
-            if (status === 'skipped') return i;
-        }
-        for (let i = range.start; i <= range.end; i++) {
-            const stage = levels[i];
-            if (!stage || !stage.id) continue;
-            const status = getStageStatus(stage.id);
-            if (status === 'unplayed') return i;
-        }
-        return range.start;
-    }
-
     function getNextStageIndex() {
-        let nextIndex = currentStageIndex + 1;
-        if (nextIndex >= levels.length) {
-            const missing = levels.findIndex(stage => getStageStatus(stage.id) !== 'cleared');
-            nextIndex = Math.max(0, missing);
-            if (nextIndex === currentStageIndex && levelResult === 'skip') nextIndex = 0;
+        // Replays, deep links and old saves can leave gaps before the current stage.
+        const unlocked = new Set(Object.keys(tierStageIds).map(Number).filter(isTierUnlocked));
+        const fresh = levels.findIndex(stage =>
+            unlocked.has(stage.tier || 1) && getStageStatus(stage.id) === 'unplayed');
+        if (fresh >= 0) return fresh;
+
+        // Defer skipped puzzles while new ones are available. Rotate through gaps.
+        for (let offset = 1; offset <= levels.length; offset++) {
+            const i = (currentStageIndex + offset) % levels.length;
+            if (getStageStatus(levels[i].id) === 'skipped') return i;
         }
-        const currentStage = levels[currentStageIndex];
-        const nextStage = levels[nextIndex];
-        if (currentStage && nextStage && nextStage.tier > currentStage.tier) {
-            if (!isTierUnlocked(nextStage.tier)) {
-                addLog('> MORE CLEARS NEEDED TO UNLOCK NEXT TIER.');
-                const revisitIndex = findRevisitIndex(currentStage.tier);
-                if (revisitIndex !== null) {
-                    return revisitIndex;
-                }
-            }
-        }
-        return nextIndex;
+        return (currentStageIndex + 1) % levels.length;
     }
 
     function stageLabel(stage) {
@@ -1490,9 +1487,10 @@
             useLevelData = true;
             currentStageIndex = 0;
             addLog('> LEVEL DATA LOADED.');
-            levels = shuffleLevelsByTier(levels);
-            buildStageIndex(levels);
             loadProgress();
+            levels = shuffleLevelsByTier(levels, progress.stageOrder);
+            progress.stageOrder = levels.map(stage => stage.id);
+            buildStageIndex(levels);
             initProgress(levels);
 
             if (launchContext.missionId) {
@@ -1507,6 +1505,10 @@
                 const savedIndex = levels.findIndex((stage) => stage.id === progress.currentStageId);
                 if (savedIndex >= 0) {
                     currentStageIndex = savedIndex;
+                    if (getStageStatus(progress.currentStageId) === 'cleared' &&
+                        levels.some(stage => getStageStatus(stage.id) !== 'cleared')) {
+                        currentStageIndex = getNextStageIndex();
+                    }
                 }
             }
 
@@ -1521,7 +1523,12 @@
         }
     }
 
-    function shuffleLevelsByTier(stages) {
+    function shuffleLevelsByTier(stages, savedOrder) {
+        // Only rank known IDs within their own tier. Ignore stale and duplicate entries.
+        const rank = new Map();
+        if (Array.isArray(savedOrder)) {
+            savedOrder.forEach((id, index) => rank.set(id, index));
+        }
         const opening = stages.filter(isLesson).sort((a, b) => stageNumber(a) - stageNumber(b));
         const grouped = {};
         for (const stage of stages) {
@@ -1534,6 +1541,12 @@
         const shuffled = [...opening];
         for (const tier of tiers) {
             const group = grouped[tier];
+            if (rank.size) {
+                const position = stage => rank.get(stage.id) ?? Number.MAX_SAFE_INTEGER;
+                group.sort((a, b) => position(a) - position(b));
+                shuffled.push(...group);
+                continue;
+            }
             for (let i = group.length - 1; i > 0; i--) {
                 const j = Math.floor(Math.random() * (i + 1));
                 [group[i], group[j]] = [group[j], group[i]];
@@ -1555,7 +1568,6 @@
         updateSkipUI,
         startSkipTimer,
         handleSkip,
-        findRevisitIndex,
         getNextStageIndex,
         stageLabel,
         navigateToStage,
@@ -1599,6 +1611,60 @@
         return levels.filter(stage => getStageStatus(stage.id) === 'cleared').length;
     }
 
+    // Each transmission belongs to a collection count, independent of puzzle order.
+    const messages = [
+        [1, say('탐사선에서 첫 답이 왔어요. “여기서도 두 빛이 보여요.”',
+            'The probe replies for the first time. “We see both lights from here.”')],
+        [10, say('두 빛의 좌표를 찾았어요. 이제부터는 남은 이동 수도 확인하세요.',
+            'We have coordinates for both lights. Watch your move budget from here.')],
+        [20, say('“초록빛을 따라가면 빨간빛이 멀어져요.” 탐사선이 두 궤적을 보내왔어요.',
+            '“When I follow green, red drifts away.” The probe sends two trails.')],
+        [30, say('두 궤적을 포개자 한 곳에서만 선이 끊겼어요. 그곳에 짧은 녹음이 남아 있어요.',
+            'The trails share one gap. A short recording survives there.')],
+        [40, say('녹음 속 두 음이 점점 가까워져요. 한 음으로 들리는 순간, 탐사선의 시계가 멈췄어요.',
+            'Two notes draw closer. As they merge, the probe’s clock stops.')],
+        [50, say('멈춘 시각은 발사 3초 전. 아직 지구에 있을 때 받은 신호예요.',
+            'The clock reads three seconds before launch. This signal arrived on Earth.')],
+        [60, say('두 궤적을 그 시각부터 다시 그리니 귀환 경로가 나타났어요.',
+            'Tracing both trails from that moment reveals a route home.')],
+        [70, say('“마지막 좌표가 비어 있어요.” 탐사선이 빈칸 옆에 작은 파란 점을 찍었어요.',
+            '“The last coordinate is blank.” The probe marks a blue dot beside it.')],
+        [80, say('파란 점을 확대하니 밤바다 한가운데 초록 등대가 깜빡여요.',
+            'The blue dot comes into focus. A green beacon blinks on a dark sea.')],
+        [90, say('등대 맞은편에서 빨간빛이 답해요. 두 불빛 사이로 착륙장이 보여요.',
+            'A red beacon answers across the water. A landing pad lies between them.')],
+        [100, say('탐사선이 착륙장 위를 한 바퀴 더 돌아요. “두 신호가 아직 한 박자 어긋나요.”',
+            'The probe circles again. “The beacons are still one beat apart.”')],
+        [110, say('불빛의 간격이 좁아져요. 마지막 기록 아홉 개로 두 신호의 시간을 맞춰 주세요.',
+            'The gap is closing. Nine more entries will bring the beacons into sync.')],
+        [119, say('두 빛이 함께 켜지자 탐사선이 내려앉았어요. 첫 교신의 두 빛은 출발 전부터 지구가 보내던 귀환 신호였어요.',
+            'Both lights flash together. The probe lands. Those first two lights were Earth’s beacons, calling it home since before launch.')]
+    ];
+
+    function nextSignal(count) {
+        const next = messages.find(([at]) => at > count && at <= levels.length);
+        if (!next) return '';
+        const left = next[0] - count;
+        return say('다음 교신까지 ' + left + '개 · ' + count + ' / ' + next[0],
+            left + (left === 1 ? ' entry' : ' entries') + ' to next signal · ' + count + ' / ' + next[0]);
+    }
+
+    function renderSignals(count) {
+        const received = messages.filter(([at]) => at <= count).reverse();
+        byId('map-goal').textContent = nextSignal(count);
+        const log = byId('signal-log');
+        log.hidden = !received.length;
+        log.open = false;
+        byId('signal-summary').textContent = say('교신 기록', 'Signal log') + ' · ' + received.length;
+        byId('signal-messages').replaceChildren(...received.map(([at, message]) => {
+            const row = document.createElement('li');
+            const number = document.createElement('strong');
+            number.textContent = say(at + '개', '#' + at);
+            row.append(number, message);
+            return row;
+        }));
+    }
+
     function renderNode(stage) {
         const status = getStageStatus(stage.id);
         const current = levels[currentStageIndex]?.id === stage.id;
@@ -1625,6 +1691,7 @@
 
     function renderMap() {
         const count = recoveredCount();
+        renderSignals(count);
         byId('map-title').textContent = archiveName + ' · ' + count + ' / ' + levels.length;
         byId('map-note').textContent = count === levels.length && count > 0
             ? say('기록 복원 완료. 원소를 골라 최소 이동 기록에 도전하세요.', 'Archive restored. Pick an element to improve your best.')
@@ -1654,27 +1721,17 @@
         }
     }
 
-    // Only the ten small practice boards use this shortest-path search.
-    function nextLessonStep() {
-        const queue = [{ player, shadow, same: sameDirectionNextMove }];
-        const visited = new Set();
-        for (const current of queue) {
-            const a = current.player;
-            const b = current.shadow;
-            if (a.x === goalA.x && a.y === goalA.y && b.x === goalB.x && b.y === goalB.y) {
-                return current.first;
-            }
-            const key = [a.x, a.y, b.x, b.y, current.same].join(',');
-            if (visited.has(key)) continue;
-            visited.add(key);
-            for (const [dx, dy] of app.input.directions) {
-                const next = app.input.preview(a, b, current.same, dx, dy);
-                if (next.blocked) continue;
-                next.first = current.first || (dx > 0 ? '→' : dx < 0 ? '←' : dy > 0 ? '↓' : '↑');
-                queue.push(next);
-            }
-        }
-        return null;
+    function routeHint(route) {
+        const { arrow, next, distance } = route;
+        if (!next) return statusText.innerText;
+        const step = say('초록 말을 ' + arrow + ' 방향으로 한 칸.', 'Move green one step ' + arrow + '.');
+        let note = say('빨간 말은 반대로 가요.', 'Red moves the other way.');
+        if (distance === 1) note = say('두 말이 함께 도착해요.', 'Both pieces will arrive.');
+        else if (sameDirectionNextMove) note = say('이번에는 빨간 말도 같은 방향으로 가요.', 'Red follows green this time.');
+        else if (next.portalUsed) note = say('같은 모양의 포털로 이동해요.', 'Watch the matching portal.');
+        else if (next.slid) note = say('파란 칸에서 한 칸 더 미끄러져요.', 'Blue adds one more step.');
+        else if (next.same) note = say('그다음 수는 두 말이 같은 방향으로 가요.', 'Both move together on the following turn.');
+        return step + ' ' + note;
     }
 
     function showHint() {
@@ -1683,20 +1740,21 @@
             setStageHints(null);
         }
         const stageId = useLevelData && levels[currentStageIndex]?.id;
-        const lesson = levelActive && useLevelData && app.stageFlow.isLesson(levels[currentStageIndex]);
         let hint = stageHints[stageHintIndex % stageHints.length];
-        if (levelActive && (stageId === 'stage-1' || stageId === 'stage-2')) {
+        const route = levelActive && useLevelData ? app.input.guidance() : null;
+        if (!levelActive) {
+            hint = statusText.innerText;
+        } else if (route?.warning) {
+            hint = route.warning;
+        } else if (stageId === 'stage-1' || stageId === 'stage-2') {
             const dx = goalA.x - player.x;
             const dy = goalA.y - player.y;
             const direction = dx > 0 ? '→' : dx < 0 ? '←' : dy > 0 ? '↓' : '↑';
             const steps = Math.abs(dx || dy);
             hint = say(`초록 말을 ${direction} 방향으로 ${steps}번 움직여 보세요. 한 번에 한 칸씩 가요.`,
                 `Move green ${direction} by ${steps} ${steps === 1 ? 'square' : 'squares'}. Red goes the other way.`);
-        } else if (lesson && (stageId !== 'stage-3' || stageHintIndex > 0)) {
-            const arrow = nextLessonStep();
-            hint = arrow ? say(`이번에는 초록 말을 ${arrow} 방향으로 한 번 움직여 보세요.`,
-                `Move green one step ${arrow}.`) :
-                say('한 수 되돌려 다른 길을 찾아보세요.', 'Undo one move and try a different path.');
+        } else if (route && (stageId !== 'stage-3' || stageHintIndex > 0)) {
+            hint = routeHint(route);
         } else if (stageId === 'stage-3') {
             if (levelActive && shadow.x === goalB.x && shadow.y === goalB.y) {
                 hint = say('빨간 말은 목표에서 잠깐 나와도 돼요. 두 말이 마지막에 함께 도착하면 돼요.',
@@ -1713,14 +1771,14 @@
         if (hintTimer) {
             clearTimeout(hintTimer);
         }
-        if (lesson) return;
+        if (useLevelData) return;
         hintTimer = setTimeout(() => {
             hideHint();
         }, 3000);
     }
 
     function hideHint() {
-        if (useLevelData && app.stageFlow.isLesson(levels[currentStageIndex])) stageHintIndex = 0;
+        stageHintIndex = 0;
         if (!hintBox) return;
         hintBox.classList.remove('active');
     }
@@ -1995,15 +2053,10 @@
         let story = say('초록과 빨강, 두 신호가 만났어요.', 'The two signals met.');
         if (stage) {
             story = say(`탐사 기록 ${count} / ${levels.length}개 복원`, `${count} / ${levels.length} entries recovered`);
-            if (firstClear && count === 1) story = say('탐사선에서 첫 답이 왔어요. “여기서도 두 빛이 보여요.”',
-                'The probe replies for the first time. “We see both lights from here.”');
-            if (firstClear && count === 10) story = say('희미한 신호가 좌표로 바뀌었어요. 이제부터는 남은 이동 수도 확인하세요.',
-                'The signal resolves into coordinates. Watch your move budget from here.');
-            if (firstClear && count === 60) story = say('흩어진 좌표가 이어져 탐사선의 귀환 경로가 드러나요.',
-                'The coordinates trace a route home for the probe.');
-            if (ending) story = say('마지막 신호가 이어지자 탐사선이 돌아왔어요. 첫 교신 때 보인 두 빛은 지구에서 보낸 귀환 신호였어요.',
-                'The final link guides the probe home. Those two lights in its first message were Earth’s beacons.');
+            const signal = firstClear && messages.find(([at]) => at === count);
+            if (signal) story = signal[1];
         }
+        byId('win-goal').textContent = stage ? nextSignal(count) : '';
         byId('win-title').textContent = ending ? say('원소 도감 완성', 'Archive complete')
             : say(symbol + ' 연결 성공', symbol + ' linked');
         byId('win-story').textContent = story;
@@ -2123,6 +2176,103 @@
         };
     }
 
+    // Explore reachable positions once, then walk incoming edges from BOTH goal states.
+    // Portal, slide and inversion moves are directed, so reversing inputs is not sufficient.
+    let routes;
+    function cell(pos) {
+        return pos.y * grid.w + pos.x;
+    }
+
+    function positionKey(a, b, same) {
+        return (cell(a) * grid.w * grid.h + cell(b)) * 2 + Number(same);
+    }
+
+    // The same single-piece move occurs in many paired positions.
+    function stepTable(blockedFor) {
+        return Array.from({ length: grid.w * grid.h }, (_, id) => {
+            const x = id % grid.w;
+            const y = Math.floor(id / grid.w);
+            return directions.map(([dx, dy]) => {
+                const entry = { x: x + dx, y: y + dy };
+                if (!inBounds(entry) || blockedFor(entry)) return null;
+                const { pos } = stepPiece(entry, dx, dy, blockedFor);
+                return { pos, inverts: checkInversion(pos) };
+            });
+        });
+    }
+
+    function buildRoutes() {
+        const green = stepTable(isBlockedForPlayer);
+        const red = stepTable(isBlockedForShadow);
+        const opposite = directions.map(([x, y]) =>
+            directions.findIndex(([dx, dy]) => dx === -x && dy === -y));
+        const start = history[0] || { player, shadow, same: sameDirectionNextMove };
+        const queue = [start];
+        const incoming = new Map([[positionKey(start.player, start.shadow, start.same), []]]);
+        const goals = [];
+        const distances = new Map();
+        for (const state of queue) {
+            const { player: a, shadow: b, same } = state;
+            const key = positionKey(a, b, same);
+            if (a.x === goalA.x && a.y === goalA.y && b.x === goalB.x && b.y === goalB.y) {
+                goals.push(key);
+                distances.set(key, 0);
+                continue;
+            }
+            const greenSteps = green[cell(a)];
+            const redSteps = red[cell(b)];
+            for (let i = 0; i < directions.length; i++) {
+                const g = greenSteps[i];
+                const r = redSteps[same ? i : opposite[i]];
+                if (!g || !r) continue;
+                const invert = g.inverts || r.inverts;
+                const id = positionKey(g.pos, r.pos, invert);
+                if (!incoming.has(id)) {
+                    incoming.set(id, []);
+                    queue.push({ player: g.pos, shadow: r.pos, same: invert });
+                }
+                incoming.get(id).push(key);
+            }
+        }
+        for (const key of goals) {
+            for (const from of incoming.get(key)) {
+                if (distances.has(from)) continue;
+                distances.set(from, distances.get(key) + 1);
+                goals.push(from);
+            }
+        }
+        return distances;
+    }
+
+    function guidance() {
+        routes ??= buildRoutes();
+        const distance = routes.get(positionKey(player, shadow, sameDirectionNextMove));
+        const limit = moveLimit ?? Infinity;
+        if (distance === undefined || distance > limit - moveCount) {
+            let i = history.length - 1;
+            for (; i >= 0; i--) {
+                const prev = history[i];
+                const steps = routes.get(positionKey(prev.player, prev.shadow, prev.same));
+                if (steps !== undefined && steps <= limit - i) break;
+            }
+            const count = history.length - i;
+            const reason = distance === undefined
+                ? say('여기서는 두 말이 함께 도착할 수 없어요.', 'No path to both goals.')
+                : say('남은 수가 부족해요.', 'Too few moves left.');
+            const action = i < 0 ? say('다시 시작하세요.', 'Restart this puzzle.')
+                : say(count + '수 되돌려 보세요.', 'Undo ' + count + (count === 1 ? ' move.' : ' moves.'));
+            return { warning: reason + ' ' + action };
+        }
+        for (const [dx, dy] of directions) {
+            const next = preview(player, shadow, sameDirectionNextMove, dx, dy);
+            if (next.blocked) continue;
+            if (routes.get(positionKey(next.player, next.shadow, next.same)) === distance - 1) {
+                return { distance, next, arrow: dx > 0 ? '→' : dx < 0 ? '←' : dy > 0 ? '↓' : '↑' };
+            }
+        }
+        return { distance };
+    }
+
     function hasExit() {
         return directions.some(([dx, dy]) => {
             const next = preview(player, shadow, sameDirectionNextMove, dx, dy);
@@ -2137,7 +2287,10 @@
         undoButton.disabled = !levelActive || history.length === 0;
         restartButton.disabled = levelResult === 'win' || (levelActive && !history.length);
         if (!levelActive) return;
-        if (!hasExit()) {
+        const warning = useLevelData && history.length ? guidance().warning : null;
+        if (warning) {
+            statusText.innerText = warning;
+        } else if (!useLevelData && !hasExit()) {
             statusText.innerText = say('길이 막혔어요. 한 수 되돌리거나 다시 시작하세요.', 'No moves left. Undo or restart.');
         } else if (sameDirectionNextMove) {
             statusText.innerText = say('다음 한 수는 두 말이 같은 방향으로 가요.', 'Next move: both pieces go the same way.');
@@ -2151,6 +2304,7 @@
     }
 
     function resetHistory() {
+        routes = null;
         history.length = 0;
         openingMessage = statusText.innerText;
         refreshControls();
@@ -2223,7 +2377,7 @@
         else if (sameDirectionNextMove) app.guide.play('inversion');
         else if (justJoined) app.guide.play('join');
         else app.guide.play('move');
-        if (useLevelData && app.stageFlow.isLesson(levels[currentStageIndex])) hideHint();
+        hideHint();
     }
 
     // Input listeners
@@ -2404,7 +2558,7 @@
     });
 
     app.input = {
-        resetHistory, preview, directions, move,
+        resetHistory, preview, directions, move, guidance,
         handleSwipe
     };
 })();

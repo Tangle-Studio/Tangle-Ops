@@ -18,7 +18,7 @@ Tangle-Ops는 격자형 퍼즐 게임입니다. 녹색 유닛을 움직이면 �
 ## 조작 방법
 한 수 되돌리기(Z)는 두 말의 위치와 남은 이동 수, 반전 효과를 복원합니다. 길이 막히면 다시 시작(R)으로 현재 판을 처음부터 시도할 수 있습니다.
 
-처음 열면 연습판이 먼저 나타납니다. 오른쪽 버튼, 스와이프, 방향키 중 하나로 두 말을 함께 움직여 보세요. ‘게임 시작’을 누르면 저장된 판이나 첫 판으로 들어갑니다. ‘사용법’에서 언제든 다시 연습할 수 있습니다. 수소와 헬륨의 ‘힌트’는 현재 위치에서 갈 방향과 칸 수를 알려줍니다.
+처음 열면 연습판이 먼저 나타납니다. 오른쪽 버튼, 스와이프, 방향키 중 하나로 두 말을 함께 움직여 보세요. ‘게임 시작’을 누르면 저장된 판이나 첫 판으로 들어갑니다. ‘사용법’에서 언제든 다시 연습할 수 있습니다. 모든 판에서 ‘힌트’를 누르면 현재 위치에 맞는 다음 수를 알려줍니다. 두 목표에 함께 도달할 수 없거나 남은 수가 부족하면 되돌릴 횟수를 안내합니다.
 
 기기에서 동작 줄이기를 켜면 이동·결합 애니메이션 없이 도착 위치를 즉시 표시합니다.
 
@@ -55,7 +55,8 @@ Tangle-Ops는 격자형 퍼즐 게임입니다. 녹색 유닛을 움직이면 �
 - 스킵: 실패 4회 또는 2분 30초 경과 시 SKIP 표시 (티어당 최대 3개, 핵심 스테이지는 스킵 불가)
 
 ## 진행 방식
-- 수소부터 네온까지 첫 10판은 이동 제한 없이 순서대로 연습합니다. 리튬에서는 힌트를 한 번 더 누르면 다음 방향을 볼 수 있습니다. 이후 11판부터 난이도 구간별로 순서가 섞입니다.
+- 수소부터 네온까지 첫 10판은 이동 제한 없이 순서대로 연습합니다. 리튬에서는 힌트를 한 번 더 누르면 다음 방향을 볼 수 있습니다. 이후 순서는 처음 한 번 난이도별로 섞어 이 브라우저에 저장합니다. 진행 중인 판은 다시 열면 처음 위치에서 시작합니다. 성공 직후 나갔다면 아직 풀지 않은 판으로 이어집니다.
+- 첫 원소와 이후 10개 단위로 새 교신이 열립니다. 110개 이후에는 9개를 더 모으면 됩니다. 원소 도감의 ‘교신 기록’에서 받은 메시지를 다시 읽을 수 있습니다. 같은 판을 다시 풀어도 수집 수는 늘지 않습니다.
 - 탐사선의 기록을 복원하는 이야기입니다. 서로 다른 119판을 모두 클리어하면 귀환 엔딩이 열립니다. 건너뛴 판은 도감에서 다시 도전할 수 있습니다. 마지막 판을 마치면 미수집 판을 먼저 찾습니다.
 - 결과 화면에서 이번 기록과 최소 이동 수를 비교하고 다시 도전할 수 있습니다. 119번째 원소는 게임 속 가상 기록입니다.
 - JSON 로드 실패 시 랜덤 스테이지로 진행됩니다.
@@ -96,7 +97,7 @@ units on their target frames at the same time.
 ## Controls
 Undo (Z) restores both pieces, the move count and any pending inversion. Restart (R) starts this puzzle again.
 
-On the first visit, try a right swipe, the right arrow key or the practice button, then select Start game. How to play reopens the rehearsal without changing your puzzle. Hydrogen and Helium hints give a direction and distance from your current position.
+On the first visit, try a right swipe, the right arrow key or the practice button, then select Start game. How to play reopens the rehearsal without changing your puzzle. Hints use your current position on every puzzle. If both goals become unreachable or your move budget is too low, the game tells you how many moves to undo.
 
 Reduced motion shows the final positions immediately. A converging chime signals when the pieces meet. Sound starts muted. Toggle it in the guide or game. Short synthesized cues distinguish moves, blocks, slides, portals, inversions and the end of a puzzle. Your preference is saved in this browser.
 
@@ -119,7 +120,8 @@ Reduced motion shows the final positions immediately. A converging chime signals
 - Skip: appears after 4 fails or 2.5 minutes (max 3 per tier, core stages cannot be skipped)
 
 ## Stage Progression
-- The first ten puzzles from Hydrogen through Neon are ordered and untimed with unlimited moves. In Lithium, ask twice for a direction. Later stages shuffle within each difficulty tier.
+- The first ten puzzles from Hydrogen through Neon are ordered and untimed with unlimited moves. In Lithium, ask twice for a direction. Later puzzles shuffle once per tier and keep that order in this browser. Unfinished puzzles restart at their initial positions. After a win, reopening continues with a missing entry.
+- Unlock a transmission on your first entry, every ten entries through 110, and at 119. Read past messages in the Archive’s Signal log. Replays do not increase the collection count.
 - Restore all 119 distinct entries to bring the probe home. Skipped puzzles do not count until cleared. At the end of the sequence, unfinished puzzles come first. The 119th element is fictional in this story.
 - Compare the current move count with your best and replay from the result screen.
 - If JSON loading fails, the game uses random stages.
