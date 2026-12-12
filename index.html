@@ -1785,6 +1785,10 @@
         return step + ' ' + note;
     }
 
+    function updateHintButton(showDirection = false) {
+        hintButton.textContent = showDirection ? say('방향 보기', 'Show move') : say('힌트', 'Hint');
+    }
+
     function showHint() {
         if (!hintBox) return;
         if (stageHints.length === 0) {
@@ -1816,6 +1820,8 @@
                 hint = say('파란 칸에 들어간 말만 한 칸 더 미끄러져요.', 'Only the piece that lands on blue slides an extra square.');
             }
         }
+        hideElementInfo();
+        updateHintButton(stageId === 'stage-3' && stageHintIndex === 0 && !!route?.arrow);
         stageHintIndex += 1;
         hintBox.innerText = hint;
         hintBox.classList.add('active');
@@ -1830,19 +1836,25 @@
 
     function hideHint() {
         stageHintIndex = 0;
+        updateHintButton();
         if (!hintBox) return;
         hintBox.classList.remove('active');
     }
 
-    function showBoundary(piece, dx, dy) {
+    function showBoundary(piece, dx, dy, wall = false) {
         if (!useLevelData || !app.stageFlow.isLesson(levels[currentStageIndex])) return;
         const name = piece === shadow ? say('빨간 말', 'Red') : say('초록 말', 'Green');
         const edge = dx < 0 ? say('왼쪽', 'left') : dx > 0 ? say('오른쪽', 'right')
             : dy < 0 ? say('위쪽', 'top') : say('아래쪽', 'bottom');
         clearTimeout(hintTimer);
-        stageHintIndex = 0;
-        hintBox.innerText = say(`${name}이 ${edge} 끝에 닿아서 두 말이 멈췄어요.`,
-            `${name} reached the ${edge} edge, so both pieces stopped.`);
+        hideElementInfo();
+        hideHint();
+        const arrow = dx < 0 ? '←' : dx > 0 ? '→' : dy < 0 ? '↑' : '↓';
+        hintBox.innerText = wall
+            ? say(`${name}이 ${arrow} 쪽 벽에 막혀 둘 다 멈췄어요.`,
+                `A wall blocks ${name} ${arrow}. Both pieces stopped.`)
+            : say(`${name}이 ${edge} 끝에 닿아서 두 말이 멈췄어요.`,
+                `${name} reached the ${edge} edge, so both pieces stopped.`);
         hintBox.classList.add('active');
 
         draw();
@@ -1855,7 +1867,9 @@
         ctx.strokeStyle = '#fff';
         ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.arc(x, y, tileSize * 0.37, 0, 2 * Math.PI);
+        const radius = tileSize * 0.37;
+        if (piece === shadow) ctx.rect(x - radius, y - radius, radius * 2, radius * 2);
+        else ctx.arc(x, y, radius, 0, 2 * Math.PI);
         ctx.stroke();
         ctx.lineWidth = tileSize * .075;
         ctx.beginPath();
@@ -2141,6 +2155,10 @@
                 : say('이 원소의 최고 기록은 도감에 남아요.', 'Your best for this element stays in the archive.');
             const signal = firstClear && messages.find(([at]) => at === count);
             if (signal) story = signal[1];
+            else if (firstClear && stage.id === 'stage-5' && count < 10) {
+                story = say('초록빛이 깜빡이자 빨간빛이 따라 깜빡여요. 답장이 온 걸까요?',
+                    'Green flashes. Red blinks back. Is that a reply?');
+            }
         }
         if (app.telemetry.isDaily(stage)) {
             const best = progress.daily.best;
@@ -2266,8 +2284,11 @@
         const nextB = { x: b.x + sx, y: b.y + sy };
         if (!inBounds(nextA)) return { blocked: 'OUTSIDE GRID (A)', edge: [a, dx, dy] };
         if (!inBounds(nextB)) return { blocked: 'OUTSIDE GRID (B)', edge: [b, sx, sy] };
-        if (isBlockedForPlayer(nextA)) return { blocked: 'WALL OR FORBIDDEN TILE (A)' };
-        if (isBlockedForShadow(nextB)) return { blocked: 'WALL COLLISION (B)' };
+        if (isBlockedForPlayer(nextA)) {
+            const wall = wallsSet.has(coordKey(nextA.x, nextA.y));
+            return { blocked: 'WALL OR FORBIDDEN TILE (A)', wall: wall ? [a, dx, dy] : null };
+        }
+        if (isBlockedForShadow(nextB)) return { blocked: 'WALL COLLISION (B)', wall: [b, sx, sy] };
 
         const green = stepPiece(nextA, dx, dy, isBlockedForPlayer);
         const red = stepPiece(nextB, sx, sy, isBlockedForShadow);
@@ -2447,6 +2468,7 @@
         if (next.blocked) {
             blocked('MOVE BLOCKED: ' + next.blocked + '.');
             if (next.edge) app.render.showBoundary(...next.edge);
+            else if (next.wall) app.render.showBoundary(...next.wall, true);
             return;
         }
 

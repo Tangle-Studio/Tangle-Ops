@@ -48,14 +48,14 @@ Tangle-Ops는 격자형 퍼즐 게임입니다. 녹색 유닛을 움직이면 �
 - 스테이지 클리어 후 위로 스와이프 또는 탭: 다음 스테이지
 - 힌트 보기: `H` 키, 상단 상태 텍스트 롱프레스, 또는 HINT 버튼 (클리어용 힌트)
 - 원소 이름 옆 `?` 버튼을 누르면 안내 영역에 원소 정보가 나타납니다.
-- 현재 위치에 따라 힌트가 달라집니다. 리튬에서는 두 번째 힌트가 다음 방향을 알려 줍니다.
+- 현재 위치에 따라 힌트가 달라집니다. 리튬에서는 첫 힌트를 읽고 같은 자리의 ‘방향 보기’를 누르면 다음 수를 화살표로 볼 수 있습니다.
 - 최단 경로로 도착하면 별 3개, 최단보다 1~2수 더 쓰면 2개, 그 외에는 1개입니다. 힌트 사용은 자유이며 되돌린 수는 제외됩니다. 결과에는 이번 등급, 도감에는 최고 기록의 등급이 표시됩니다. 기존 기록은 해당 판을 다시 풀면 등급이 붙습니다.
 - 원소 2개를 모으면 도감에서 ‘오늘의 도전’을 열 수 있습니다. 기기의 현지 날짜를 기준으로 수집한 판 중 하나를 다시 풉니다. 오늘 최고와 전체 최고는 별도로 기록합니다. 도감에서 다른 판을 열면 현재 판의 위치는 초기화됩니다.
 - 원소 도감(M)에서 원소 번호, 수집 상태와 최소 이동 수를 확인합니다. 수집했거나 건너뛴 원소를 선택하면 해당 퍼즐을 다시 시작합니다.
 - 스킵: 실패 4회 또는 2분 30초 경과 시 SKIP 표시 (티어당 최대 3개, 핵심 스테이지는 스킵 불가)
 
 ## 진행 방식
-- 수소부터 네온까지 첫 10판은 이동 제한 없이 순서대로 연습합니다. 리튬에서는 힌트를 한 번 더 누르면 다음 방향을 볼 수 있습니다. 이후 순서는 처음 한 번 난이도별로 섞어 이 브라우저에 저장합니다. 진행 중인 판은 다시 열면 처음 위치에서 시작합니다. 성공 직후 나갔다면 아직 풀지 않은 판으로 이어집니다.
+- 수소부터 네온까지 첫 10판은 이동 제한 없이 순서대로 연습합니다. 벽에 막히면 움직이지 못한 말에 흰 테두리가 생깁니다. 안내문의 화살표는 그 말이 움직이려던 방향입니다. 이후 순서는 처음 한 번 난이도별로 섞어 이 브라우저에 저장합니다. 진행 중인 판은 다시 열면 처음 위치에서 시작합니다. 성공 직후 나갔다면 아직 풀지 않은 판으로 이어집니다.
 - 성공 화면의 탐사선은 서로 다른 원소를 모을 때마다 지구에 가까워집니다. ‘귀환 신호’는 전체 119개 중 모은 수를, ‘다음 교신’은 다음 메시지까지 남은 수를 보여 줍니다.
 - 첫 원소와 이후 10개 단위로 새 교신이 열립니다. 110개 이후에는 9개를 더 모으면 됩니다. 원소 도감의 ‘교신 기록’에서 받은 메시지를 다시 읽을 수 있습니다. 같은 판을 다시 풀어도 수집 수는 늘지 않습니다.
 - 탐사선의 기록을 복원하는 이야기입니다. 서로 다른 119판을 모두 클리어하면 귀환 엔딩이 열립니다. 건너뛴 판은 도감에서 다시 도전할 수 있습니다. 마지막 판을 마치면 미수집 판을 먼저 찾습니다.
@@ -114,14 +114,14 @@ Reduced motion shows the final positions immediately. A converging chime signals
 - After clearing a stage, swipe up or tap to go to the next stage
 - Show hint: press `H`, long-press the top status text, or tap HINT (clear hints)
 - Tap `?` beside the element name to see its details in the message area.
-- Ask twice in Lithium for the next direction.
+- In Lithium, select Hint and then Show move to see the next direction.
 - Earn three stars for a shortest path, two for one or two extra moves, or one for finishing. Hints are free and undone moves do not count. Results rate this run. The Archive rates your best, including older records once you replay that puzzle.
 - After two distinct clears, open the Archive for a daily replay from your collection. The puzzle changes with your device’s local date. Today’s best is separate from your all-time best. Switching puzzles resets the current board.
 - Archive (M) shows every element, its status and your best move count. Select a recovered or skipped entry to play it again.
 - Skip: appears after 4 fails or 2.5 minutes (max 3 per tier, core stages cannot be skipped)
 
 ## Stage Progression
-- The first ten puzzles from Hydrogen through Neon are ordered and untimed with unlimited moves. In Lithium, ask twice for a direction. Later puzzles shuffle once per tier and keep that order in this browser. Unfinished puzzles restart at their initial positions. After a win, reopening continues with a missing entry.
+- The first ten puzzles from Hydrogen through Neon are ordered and untimed with unlimited moves. If a wall blocks a piece, a white outline marks it. The arrow in the message shows which way that piece tried to move. Later puzzles shuffle once per tier and keep that order in this browser. Unfinished puzzles restart at their initial positions. After a win, reopening continues with a missing entry.
 - Each new element brings the probe closer to Earth. The return signal counts distinct elements out of 119. The next transmission counter shows how many more you need for another message.
 - Unlock a transmission on your first entry, every ten entries through 110, and at 119. Read past messages in the Archive’s Signal log. Replays do not increase the collection count.
 - Restore all 119 distinct entries to bring the probe home. Skipped puzzles do not count until cleared. At the end of the sequence, unfinished puzzles come first. The 119th element is fictional in this story.
