@@ -2,212 +2,137 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Tangle-Ops: Quantum Link</title>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
-
+        :root {
+            color-scheme: dark;
+            --mint: #75f6bf;
+            --muted: #abc3c7;
+            --line: #2c464e;
+            --panel: #12242c;
+            --pad: clamp(8px, 3vw, 20px);
+        }
+        * { box-sizing: border-box; }
         body {
             margin: 0;
-            background-color: #050505; /* Deep Space Black */
-            color: #00ff41; /* Terminal Green */
-            font-family: 'VT323', monospace;
-            overflow-y: auto;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            height: 100vh;
-            touch-action: pan-y; /* Allow vertical scroll on small screens */
-            scrollbar-color: #00ff41 #050505;
-            scrollbar-width: thin;
+            background: radial-gradient(ellipse at 50% 16%, #123138, transparent 72%), #050e17;
+            color: #eafafa;
+            font: 15px/1.4 system-ui, sans-serif;
+            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+            min-height: 100svh;
+            display: grid;
+            place-items: center;
         }
-
-        body::-webkit-scrollbar {
-            width: 8px;
-        }
-
-        body::-webkit-scrollbar-track {
-            background: #050505;
-        }
-
-        body::-webkit-scrollbar-thumb {
-            background: #00ff41;
-            border: 2px solid #050505;
-        }
-
-        body::-webkit-scrollbar-thumb:hover {
-            background: #33ff66;
-        }
-
         #game-container {
-            position: relative;
-            width: 100%;
-            max-width: 500px;
-            min-height: 100%;
-            display: flex;
-            flex-direction: column;
-            justify-content: flex-start;
-            align-items: center;
-            border-left: 1px solid #333;
-            border-right: 1px solid #333;
-            gap: 10px;
-            padding-top: 10px;
-        }
-
-        canvas {
-            background-color: #111;
-            border: 2px solid #00ff41;
-            box-shadow: 0 0 10px rgba(0, 255, 65, 0.2);
-            touch-action: none; /* Keep swipe input on canvas */
-            width: min(90vw, 350px);
-            height: auto;
-        }
-
-        #ui-layer {
-            position: relative;
-            width: 100%;
+            --side: min(100%, 48svh);
+            width: min(100%, 488px);
+            padding: var(--pad);
+            display: grid;
+            grid-template-columns: minmax(0,1fr);
+            gap: clamp(8px, 1.8svh, 18px);
             text-align: center;
-            pointer-events: auto;
             user-select: none;
             -webkit-user-select: none;
-            -webkit-touch-callout: none;
         }
-
-        .title {
-            font-size: 24px;
-            text-shadow: 0 0 5px #00ff41;
-            margin-bottom: 5px;
+        canvas {
+            justify-self: center;
+            width: var(--side);
+            aspect-ratio: 1;
+            height: auto;
+            background: #0a1822;
+            border: 1px solid #43707a;
+            border-radius: 14px;
+            box-shadow: 0 12px 32px #0005;
+            touch-action: none;
         }
-
-        .status {
-            font-size: 18px;
-            color: #ff9900;
-            pointer-events: auto;
-        }
-
-        #stage-meta {
-            margin-top: 10px;
-            font-size: 14px;
-            color: #00ff41;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 4px;
-            pointer-events: auto;
-        }
-
-        #element-row {
+        #ui-layer { display: grid; gap: 8px; position: relative; }
+        .brand, #stage-meta, #move-limit, #element-row {
             display: flex;
             align-items: center;
-            gap: 6px;
-        }
-
-        #element-info {
-            margin-top: 0;
-            font-size: 16px;
-            color: #00ff41;
-            background: rgba(0, 20, 0, 0.9);
-            border: 1px solid #00ff41;
-            padding: 8px 12px;
-            max-width: 90%;
-            display: none;
-            text-align: center;
-            pointer-events: auto;
-            position: absolute;
-            top: 6px;
-            left: 50%;
-            transform: translateX(-50%);
-            z-index: 130;
-        }
-
-        #element-info.active {
-            display: inline-block;
-        }
-
-        #move-limit {
-            margin-top: 6px;
-            font-size: 14px;
-            color: #ff9900;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 6px;
-            pointer-events: auto;
-        }
-
-        #move-bar {
-            width: 70%;
-            height: 6px;
-            border: 1px solid #00ff41;
-            background: rgba(0, 0, 0, 0.6);
-        }
-
-        #move-fill {
-            height: 100%;
-            width: 100%;
-            background: #ff9900;
-            transition: width 0.2s ease;
-        }
-
-        #move-fill.danger,
-        #move-text.danger {
-            animation: warningPulse 0.8s steps(2) infinite;
-        }
-
-        #hint-box {
-            margin-top: 0;
-            font-size: 14px;
-            color: #00ff41;
-            background: rgba(0, 20, 0, 0.7);
-            border: 1px solid #00ff41;
-            padding: 6px 8px;
-            max-width: 90%;
-            display: none;
-            text-align: center;
-            pointer-events: auto;
-        }
-
-        #hint-box.active {
-            display: inline-block;
-        }
-
-        #hud-panel {
-            width: 100%;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
+            justify-content: space-between;
             gap: 8px;
-            margin-top: 10px;
-            pointer-events: auto;
         }
-
-        #ui-actions {
-            margin-top: 0;
-            display: flex;
-            gap: 8px;
-            justify-content: center;
-            pointer-events: auto;
+        .brand { padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+        .title::before {
+            content: ''; display: inline-block; width: 12px; height: 12px; margin-right: 14px;
+            border: 2px solid var(--mint); border-radius: 50%; box-shadow: 7px 0 0 -2px #ff777e;
         }
-
-        .ui-btn {
-            background: rgba(0, 0, 0, 0.6);
-            border: 1px solid #00ff41;
-            color: #00ff41;
-            font-family: 'VT323', monospace;
-            font-size: 14px;
-            padding: 4px 10px;
+        .title { font: 800 18px/1.2 system-ui; letter-spacing: .12em; }
+        #stage-text { color: var(--mint); font: 600 13px/1.4 monospace; }
+        #element-row { text-align: left; flex: 1; }
+        #element-text { font-weight: 650; }
+        #move-limit { flex-direction: column; gap: 3px; align-items: end; }
+        #move-text { word-break: keep-all; font-size: 13px; font-variant-numeric: tabular-nums; }
+        #move-bar { width: 100%; height: 4px; border-radius: 3px; overflow: hidden; background: #ffffff24; }
+        #move-fill { height: 100%; transition: width .2s ease; }
+        #element-info, #hint-box, .status {
+            padding: 4px;
+            font: 500 15px/1.4 system-ui;
+            min-height: 50px;
+            display: grid;
+            place-items: center;
+            word-break: keep-all;
+            text-wrap: balance;
+        }
+        #element-info, #hint-box { display: none; color: var(--mint); }
+        #hint-box.active, #element-info.active { display: grid; }
+        #ui-layer:has(.active) .status, #ui-layer:has(#element-info.active) #hint-box { display: none; }
+        .ui-btn, summary {
+            min-width: 44px;
+            min-height: 44px;
             cursor: pointer;
+            touch-action: manipulation;
         }
-
-        .ui-btn.mini {
-            font-size: 12px;
-            padding: 2px 6px;
+        .ui-btn {
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            background: var(--panel);
+            color: #eafafa;
+            font: 600 14px/1.25 system-ui;
+            padding: 6px 9px;
         }
-
-        .ui-btn[disabled] {
-            border-color: #333;
-            color: #333;
-            cursor: default;
+        button:focus-visible, summary:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+        button:enabled:hover { border-color: var(--mint); }
+        button:enabled:active { filter: brightness(1.35); }
+        button:disabled { cursor: default; }
+        #element-info-button { background: none; font-size: 17px; color: var(--muted); }
+        #hint-button { color: var(--mint); background: #12332f; border-color: #326452; }
+        #recovery, #ui-actions { display: flex; gap: 6px; }
+        #recovery button, #ui-actions button { flex: 1; }
+        #ui-actions button { padding: 4px 3px; word-break: keep-all; font-size: 13px; }
+        #recovery button:disabled { color: #8ca3ac; background: #0b1820; }
+        #log-console { display: none; }
+        #copyright { font: 12px/1.3 system-ui; color: #849ca8; }
+        @media (max-height: 680px) and (orientation: portrait) {
+            #game-container { --side: min(100%, calc(100svh - 282px)); gap: 6px; }
+            #ui-layer { gap: 3px; }
+            #copyright { display: none; }
+            .status, #hint-box, #element-info { font-size: 14px; }
+        }
+        @media (orientation: landscape) and (max-height: 600px), (min-width: 960px) {
+            #game-container {
+                width: min(100%, 980px);
+                grid-template-columns: minmax(0, 1.22fr) minmax(248px, 1fr);
+                grid-template-rows: auto auto auto;
+                align-items: center;
+                gap: 12px clamp(12px, 3vw, 40px);
+            }
+            #ui-layer { align-self: end; }
+            #hud-panel { align-self: start; }
+            canvas {
+                grid-column: 1;
+                grid-row: 1 / 4;
+                width: min(100%, calc(100svh - 2 * var(--pad) - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+            }
+            #copyright { display: none; }
+            #ui-actions button { font-size: 12px; }
+        }
+        @media (orientation: landscape) and (max-height: 400px) {
+            #game-container { padding-block: 5px; row-gap: 5px; }
+            #ui-layer { gap: 3px; }
+            .title { font-size: 14px; }
+            #hint-box, #element-info, .status { font-size: 13px; }
         }
 
         #map-overlay {
@@ -254,42 +179,6 @@
         #map-close, #next-overlay button { min-height: 44px; font: 15px system-ui, sans-serif; }
         #map-close { flex-shrink: 0; }
 
-        #log-console {
-            width: 90%;
-            height: 100px;
-            min-height: 100px;
-            flex: 0 0 100px;
-            background: rgba(0, 20, 0, 0.8);
-            border-top: 1px solid #00ff41;
-            margin-top: 20px;
-            padding: 10px;
-            font-size: 14px;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column-reverse; /* New logs at bottom visually, but we prepend */
-            pointer-events: none;
-        }
-
-        @media (max-height: 700px) {
-            canvas {
-                width: min(82vw, 300px);
-            }
-        }
-
-        #copyright {
-            margin-top: 8px;
-            font-size: 12px;
-            color: #00ff41;
-            opacity: 0.6;
-            text-align: center;
-            pointer-events: none;
-        }
-
-        .log-entry {
-            margin: 2px 0;
-            opacity: 0.8;
-        }
-
         #next-overlay {
             position: fixed;
             inset: 0;
@@ -301,12 +190,36 @@
             text-align: center;
             gap: 14px;
             padding: 20px;
-            background: #031008f5;
+            background: radial-gradient(ellipse at center, #123039f7, #041019fa 70%);
             font: 16px/1.5 system-ui, sans-serif;
             overflow-y: auto;
-            touch-action: none;
+            touch-action: pan-y;
         }
         #win-title { font-size: clamp(22px, 6vw, 30px); margin: 0; }
+        #return-route { width: min(68vw, 300px); margin: 0 0 8px; }
+        #route-label { font: 600 13px/1.4 system-ui; color: #adced8; }
+        .flight-path { height: 2px; margin: 23px 14px 12px; background: #426875; position: relative; }
+        .flight-path::after {
+            content: ''; width: 15px; height: 15px; position: absolute; right: -8px; top: -7px;
+            border-radius: 50%; background: radial-gradient(circle at 35% 25%, #c8ffeb, #40b8fe 45%, #214788);
+            box-shadow: 0 0 12px #36aaff88;
+        }
+        #probe {
+            position: absolute; width: 34px; top: -12px; margin-left: -17px;
+            color: var(--mint); z-index: 1; filter: drop-shadow(0 0 4px #83fcca8c);
+        }
+        #route-fill { height: 100%; background: var(--mint); transform-origin: left; }
+        @media (prefers-reduced-motion: no-preference) {
+            #route-fill { animation: trace .55s ease-out; }
+            #win-rating { animation: arrive .35s ease-out; }
+        }
+        @keyframes trace { from { transform: scaleX(0); } }
+        @keyframes arrive { from { opacity: 0; transform: translateY(5px); } }
+        @media (max-height: 440px) {
+            .flight-path { margin: 14px 12px; }
+            #return-route { margin: 0; }
+            #next-overlay { justify-content: safe center; }
+        }
         #win-story { color: #d7ede1; max-width: 30ch; word-break: keep-all; }
         .signal-goal {
             color: #8affac;
@@ -348,12 +261,10 @@
             50% { opacity: 1; }
             100% { opacity: 0.35; }
         }
-        #ui-actions { flex-wrap: wrap; }
-        #ui-actions button, #howto button { min-height: 44px; }
         #howto {
-            width: min(23rem, 85vw); box-sizing: border-box; max-height: 90dvh;
+            width: min(410px, 96vw); max-height: 96dvh; word-break: keep-all;
             color: #e5f5e9; background: #101713; border: 1px solid #51c77a;
-            padding: 1.25rem; border-radius: 12px; font: 16px/1.5 system-ui, sans-serif;
+            padding: clamp(12px, 3vw, 22px); border-radius: 12px; font: 16px/1.5 system-ui, sans-serif;
         }
         #howto::backdrop { background: rgba(0, 0, 0, .8); }
         #howto h2 { margin: 0; font-size: 1.25rem; }
@@ -364,49 +275,86 @@
         .guide-lane::before, .guide-lane span { position: absolute; width: 50%; height: 100%; box-sizing: border-box; text-align: center; line-height: 2.4rem; }
         .guide-lane::before { content: ''; left: 50%; border: 2px dashed currentColor; }
         .guide-lane.red::before { left: 0; }
+        .guide-lane::before {
+            width: 34px; height: 34px; border-radius: 50%; left: calc(75% - 17px); top: 2px;
+        }
+        .guide-lane.red::before { border-radius: 5px; left: calc(25% - 17px); }
+        .guide-lane span { display: grid; place-items: center; font-size: 20px; }
+        .guide-lane span::after { content: '→'; position: absolute; left: 90%; }
+        .guide-lane.red span::after { content: '←'; left: 0; }
+        .done .guide-lane span::after { visibility: hidden; }
         .guide-lane span { left: 0; transition: transform .2s ease-out; font-weight: bold; }
         .guide-lane.red span { left: 50%; }
         #guide-board.done .guide-lane span { transform: translateX(100%); }
         #guide-board.done .red span { transform: translateX(-100%); }
         @media (prefers-reduced-motion: reduce) { .guide-lane span { transition: none; } }
-        #guide-actions { display: flex; gap: .35rem; flex-wrap: wrap; }
-        #guide-start { background: #174327; }
-        #recovery { display: flex; gap: 8px; width: min(90vw, 350px); }
-        #recovery button { flex: 1; min-height: 44px; font: 15px system-ui, sans-serif; }
-        #recovery button:disabled { color: #788579; border-color: #354037; }
-        #recovery button:not(:disabled):focus-visible { outline: 2px solid white; }
-        #recovery button { touch-action: manipulation; }
-        #hud-panel { margin-top: 0; }
+        #guide-actions { display: grid; grid-template-columns: 1.25fr 1fr; gap: 6px; }
+        #guide-start { grid-column: 1 / -1; color: #04241c; background: var(--mint); }
+        #guide-tip { color: #adcfcb; font-size: 14px; }
+        #guide-title { text-wrap: balance; }
+        #map-overlay { overflow-y: auto; }
+        #map-content { grid-auto-rows: max-content; }
+        .node { min-height: 72px; }
+        #map-note { font-size: 14px; }
+        #signal-log summary { min-height: 44px; }
+        @media (max-height: 660px) {
+            #howto { font-size: 14px; line-height: 1.4; }
+            #guide-board { margin: 6px auto; }
+            #map-panel { padding: 10px; }
+            #map-note { margin: 4px 0; }
+            #signal-log { margin: 0; }
+            #win-story { max-width: 44ch; }
+            #next-overlay { gap: 5px; padding: 8px; font-size: 14px; }
+        }
+        @media (orientation: landscape) and (max-height: 520px) {
+            #howto[open] {
+                width: min(96vw,740px);
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 6px 18px;
+                align-items: center;
+            }
+            #howto p { margin: 0; }
+            #guide-title, #guide-mission, #guide-goal, #guide-tip { grid-column: 1; }
+            #guide-board { grid-area: 1 / 2 / 3 / 3; }
+            #guide-actions { grid-area: 3 / 2 / 5 / 3; }
+            #map-overlay { width: min(96vw,820px); max-height: 96dvh; }
+            #map-panel { display: grid; grid-template-columns: 1fr 1.12fr; align-items: start; column-gap: 12px; }
+            #map-content { grid-area: 1 / 2 / 7 / 3; max-height: 82dvh; }
+            #map-panel header, #map-goal, #daily-challenge, #map-note, #signal-log { grid-column: 1; }
+        }
     </style>
 </head>
 <body>
 
     <div id="game-container">
         <div id="ui-layer">
-            <div class="title">TANGLE-OPS: PROTOCOL</div>
-            <div class="status" id="status-text" role="status">WAITING FOR INPUT...</div>
-            <div id="stage-meta">
+            <div class="brand">
+                <div class="title">TANGLE OPS</div>
                 <div id="stage-text">STAGE -- / --</div>
+            </div>
+            <div id="stage-meta">
                 <div id="element-row">
                     <div id="element-text">ELEMENT --</div>
-                    <button id="element-info-button" class="ui-btn mini">?</button>
+                    <button id="element-info-button" class="ui-btn" aria-label="원소 정보">?</button>
+                </div>
+                <div id="move-limit">
+                    <div id="move-text">MOVES: --</div>
+                    <div id="move-bar"><div id="move-fill"></div></div>
                 </div>
             </div>
-            <div id="element-info">ELEMENT INFO</div>
-            <div id="move-limit">
-                <div id="move-text">MOVES: --</div>
-                <div id="move-bar"><div id="move-fill"></div></div>
-            </div>
+            <div class="status" id="status-text" role="status">WAITING FOR INPUT...</div>
+            <div id="hint-box" role="status">HINT</div>
+            <div id="element-info" role="status">ELEMENT INFO</div>
         </div>
 
-        <canvas id="gameCanvas" width="350" height="350"></canvas>
+        <canvas id="gameCanvas" width="900" height="900"></canvas>
 
         <div id="recovery">
             <button id="undo-button" class="ui-btn" disabled>Undo</button>
             <button id="restart-button" class="ui-btn" disabled>Restart</button>
         </div>
         <div id="hud-panel">
-            <div id="hint-box" role="status">HINT</div>
             <div id="ui-actions">
                 <button id="hint-button" class="ui-btn">HINT</button>
                 <button id="guide-button" class="ui-btn">How to play</button>
@@ -443,6 +391,17 @@
         </dialog>
 
         <div id="next-overlay" role="dialog" aria-labelledby="win-title" aria-describedby="win-story win-goal win-record win-rating">
+            <div id="return-route">
+                <div id="route-label"></div>
+                <div class="flight-path" aria-hidden="true">
+                    <div id="route-fill"></div>
+                    <svg id="probe" viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-linejoin="round">
+                        <path d="M2 8h8v8H2zM22 8h8v8h-8zM6 8v8m20-8v8M10 12h12"/>
+                        <path d="M12 7h8v10h-8z" fill="currentColor"/>
+                        <path d="M10 3q6 7 12 0m-6 4v-5"/>
+                    </svg>
+                </div>
+            </div>
             <h2 id="win-title"></h2>
             <div id="win-record"></div>
             <div id="win-rating" class="stars"></div>
@@ -461,8 +420,8 @@
     <p id="guide-mission"></p>
     <p id="guide-goal"></p>
     <div id="guide-board" aria-hidden="true">
-        <div class="guide-lane"><span>■ →</span></div>
-        <div class="guide-lane red"><span>← ■</span></div>
+        <div class="guide-lane"><span>●</span></div>
+        <div class="guide-lane red"><span>■</span></div>
     </div>
     <p id="guide-tip" aria-live="polite"></p>
     <div id="guide-actions">
@@ -862,11 +821,11 @@
     byId('guide-mission').textContent = say('탐사선의 원소 기록이 흩어졌어요. 두 신호를 연결해 한 칸씩 되찾아 주세요.',
         'The probe lost its element archive. Link two signals to recover each entry.');
     byId('guide-title').textContent = say('두 말을 함께 움직여 보세요', 'Move two pieces with one swipe');
-    byId('guide-goal').textContent = say('초록 말은 손가락을 따라가고 빨간 말은 반대로 가요. 두 말이 각자 자기 색 테두리에 동시에 들어가면 성공이에요.', 'Green follows your swipe. Red moves the other way. Put both pieces inside their matching frames at the same time.');
+    byId('guide-goal').textContent = say('초록 원은 손가락을 따라가고 빨간 네모는 반대로 가요. 같은 모양의 테두리에 둘 다 들어가면 성공이에요.', 'The green circle follows your swipe. The red square moves the other way. Land both in their matching outlines.');
     let initialStart = null;
     function openGuide() {
         board.classList.remove('done');
-        tryButton.textContent = say('오른쪽으로 한 칸 →', 'Try one step →');
+        tryButton.textContent = say('한 칸 이동 →', 'Try one step →');
         byId('guide-tip').textContent = say('버튼을 눌러 보세요. 그림을 오른쪽으로 밀거나 → 키를 눌러도 돼요.', 'Try the button, swipe the drawing right, or press the right arrow key.');
         byId('guide-start').textContent = initialStart ? say('게임 시작', 'Start game') : say('게임으로 돌아가기', 'Back to game');
         dialog.showModal();
@@ -880,7 +839,7 @@
     tryButton.addEventListener('click', () => {
         if (board.classList.contains('done')) {
             board.classList.remove('done');
-            tryButton.textContent = say('오른쪽으로 한 칸 →', 'Try one step →');
+            tryButton.textContent = say('한 칸 이동 →', 'Try one step →');
             byId('guide-tip').textContent = say('오른쪽으로 한 번 더 움직여 보세요.', 'Try one step to the right again.');
         } else rehearse();
     });
@@ -1642,6 +1601,7 @@
     const say = app.guide.say;
     const byId = id => document.getElementById(id);
     const archiveName = say('원소 도감', 'Archive');
+    elementInfoButton.setAttribute('aria-label', say('원소 정보', 'Element information'));
     mapButton.textContent = archiveName;
     byId('map-close').textContent = say('닫기', 'Close');
     byId('map-close').addEventListener('click', closeMap);
@@ -1717,6 +1677,14 @@
         return moves === target ? '★★★' : moves <= target + 2 ? '★★' : '★';
     }
 
+    const spectra = {
+        nonmetal: '#75f6bf', noble: '#ceacff', alkali: '#ffc080', alkaline: '#fadd7b',
+        metalloid: '#a1ddb0', transition: '#85d6ff', lanthanide: '#ffabd8', actinide: '#ffa59c'
+    };
+    function spectrum(stage) {
+        return spectra[stage?.element?.category] || '#75f6bf';
+    }
+
     function renderNode(stage) {
         const status = getStageStatus(stage.id);
         const current = levels[currentStageIndex]?.id === stage.id;
@@ -1734,6 +1702,7 @@
         number.textContent = stageNumber(stage);
         const symbol = document.createElement('strong');
         symbol.textContent = stage.element?.symbol || '·';
+        if (status === 'cleared') symbol.style.color = spectrum(stage);
         const record = document.createElement('small');
         record.textContent = label;
         button.append(number, symbol, record);
@@ -1810,7 +1779,7 @@
         let note = say('빨간 말은 반대로 가요.', 'Red moves the other way.');
         if (distance === 1) note = say('두 말이 함께 도착해요.', 'Both pieces will arrive.');
         else if (sameDirectionNextMove) note = say('이번에는 빨간 말도 같은 방향으로 가요.', 'Red follows green this time.');
-        else if (next.portalUsed) note = say('같은 모양의 포털로 이동해요.', 'Watch the matching portal.');
+        else if (next.portalUsed) note = say('같은 글자의 포털로 이동해요.', 'Look for the portal with the same letter.');
         else if (next.slid) note = say('파란 칸에서 한 칸 더 미끄러져요.', 'Blue adds one more step.');
         else if (next.same) note = say('그다음 수는 두 말이 같은 방향으로 가요.', 'Both move together on the following turn.');
         return step + ' ' + note;
@@ -1888,7 +1857,7 @@
         ctx.beginPath();
         ctx.arc(x, y, tileSize * 0.37, 0, 2 * Math.PI);
         ctx.stroke();
-        ctx.lineWidth = 5;
+        ctx.lineWidth = tileSize * .075;
         ctx.beginPath();
         ctx.moveTo(edgeX - dy * halfLine, edgeY + dx * halfLine);
         ctx.lineTo(edgeX + dy * halfLine, edgeY - dx * halfLine);
@@ -1921,11 +1890,11 @@
     function updateMoveLimitUI() {
         if (!moveText || !moveFill) return;
         if (moveLimit === null) {
-            moveText.innerText = say(`이동 ${moveCount}수 · 제한 없음`, `MOVES: ${moveCount} / ∞`);
-            moveText.style.color = '#00ff41';
+            moveText.innerText = say(`${moveCount}수 · 제한 없음`, `MOVES: ${moveCount} / ∞`);
+            moveText.style.color = '#75f6bf';
             moveText.classList.remove('danger');
             moveFill.style.width = '100%';
-            moveFill.style.background = '#00ff41';
+            moveFill.style.background = '#75f6bf';
             moveFill.classList.remove('danger');
             return;
         }
@@ -1947,9 +1916,10 @@
         stageText.innerText = total ? `STAGE ${displayIndex} / ${total}` : 'STAGE --';
         if (stage && stage.element) {
             const el = stage.element;
+            elementText.style.color = spectrum(stage);
             elementText.innerText = el.number === 119
                 ? say('119 · Uue (가상의 탐사 기록)', '119 · Uue (fictional entry)')
-                : `ELEMENT ${el.number}: ${el.symbol} (${el.name})`;
+                : `${el.symbol} · ${el.name}`;
         } else {
             elementText.innerText = 'ELEMENT --';
         }
@@ -2013,117 +1983,149 @@
         frame(start);
     }
 
+    // Draw in tile units so details stay legible from the 5x5 lessons to the 9x9 boards.
     function paintBoard(player, shadow, opacity = 1) {
-        ctx.fillStyle = '#111';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-        ctx.strokeStyle = '#222';
-        ctx.lineWidth = 1;
-        for (let i = 0; i <= grid.w; i++) {
+        const green = '#64f6b3';
+        const red = '#ff777e';
+        const circle = (x, y, r) => {
             ctx.beginPath();
-            ctx.moveTo(i * tileSize, 0);
-            ctx.lineTo(i * tileSize, canvas.height);
-            ctx.stroke();
-        }
-        for (let i = 0; i <= grid.h; i++) {
+            ctx.arc(x, y, r, 0, 2 * Math.PI);
+        };
+        const box = (x, y, r, corner) => {
             ctx.beginPath();
-            ctx.moveTo(0, i * tileSize);
-            ctx.lineTo(canvas.width, i * tileSize);
-            ctx.stroke();
-        }
-
-        ctx.fillStyle = '#46564c';
-        for (const key of wallsSet) {
-            const [x, y] = key.split(',').map(Number);
-            ctx.fillRect(x * tileSize, y * tileSize, tileSize, tileSize);
-        }
-
-        ctx.strokeStyle = '#00b3ff';
-        ctx.lineWidth = 2;
-        for (const key of slipsSet) {
-            const [x, y] = key.split(',').map(Number);
-            ctx.strokeRect(x * tileSize + 6, y * tileSize + 6, tileSize - 12, tileSize - 12);
-        }
-
-        ctx.strokeStyle = '#ff9900';
-        ctx.lineWidth = 2;
-        for (const key of forbiddenSet) {
-            const [x, y] = key.split(',').map(Number);
+            if (ctx.roundRect) ctx.roundRect(x - r, y - r, 2 * r, 2 * r, corner);
+            else ctx.rect(x - r, y - r, 2 * r, 2 * r);
+        };
+        const line = (x, y, u, v) => {
             ctx.beginPath();
-            ctx.moveTo(x * tileSize + 6, y * tileSize + 6);
-            ctx.lineTo(x * tileSize + tileSize - 6, y * tileSize + tileSize - 6);
-            ctx.moveTo(x * tileSize + tileSize - 6, y * tileSize + 6);
-            ctx.lineTo(x * tileSize + 6, y * tileSize + tileSize - 6);
+            ctx.moveTo(x, y);
+            ctx.lineTo(u, v);
             ctx.stroke();
-        }
-
-        ctx.strokeStyle = '#ff66cc';
-        ctx.lineWidth = 2;
-        for (const key of inversionSet) {
-            const [x, y] = key.split(',').map(Number);
-            const cx = x * tileSize + tileSize / 2;
-            const cy = y * tileSize + tileSize / 2;
-            const r = tileSize * 0.28;
-            ctx.beginPath();
-            ctx.moveTo(cx, cy - r);
-            ctx.lineTo(cx + r, cy);
-            ctx.lineTo(cx, cy + r);
-            ctx.lineTo(cx - r, cy);
-            ctx.closePath();
-            ctx.stroke();
-        }
-
-        ctx.strokeStyle = '#ff9900';
-        ctx.lineWidth = 2;
-        for (const pair of portals) {
-            if (!Array.isArray(pair) || pair.length !== 2) continue;
-            for (const coord of pair) {
-                const x = coord[0];
-                const y = coord[1];
-                ctx.beginPath();
-                ctx.arc(x * tileSize + tileSize / 2, y * tileSize + tileSize / 2, tileSize / 3, 0, Math.PI * 2);
-                ctx.stroke();
+        };
+        const each = (cells, drawCell) => {
+            for (const key of cells) {
+                const [x, y] = key.split(',').map(Number);
+                drawCell(x + .5, y + .5);
             }
-        }
-
-        const goalInset = tileSize * 0.15;
-        ctx.strokeStyle = '#00ff41';
-        ctx.lineWidth = 3;
-        ctx.strokeRect(goalA.x * tileSize + goalInset, goalA.y * tileSize + goalInset, tileSize - goalInset * 2, tileSize - goalInset * 2);
-
-        ctx.strokeStyle = '#ff3333';
-        ctx.strokeRect(goalB.x * tileSize + goalInset, goalB.y * tileSize + goalInset, tileSize - goalInset * 2, tileSize - goalInset * 2);
+        };
 
         ctx.save();
-        ctx.globalAlpha = opacity;
-        const pad = tileSize * 0.22;
-        const size = tileSize - pad * 2;
-        const together = player.x === shadow.x && player.y === shadow.y;
-        const left = player.x * tileSize + pad;
-        const top = player.y * tileSize + pad;
-        ctx.fillStyle = '#00ff41';
-        ctx.fillRect(left, top, size, size);
-        ctx.fillStyle = '#ff3333';
-        if (together) {
-            ctx.fillRect(left + size / 2, top, size / 2, size);
-            ctx.fillStyle = '#111';
-            ctx.fillRect(left + size / 2 - 1, top, 2, size);
-        } else {
-            ctx.fillRect(shadow.x * tileSize + pad, shadow.y * tileSize + pad, size, size);
+        ctx.scale(tileSize, tileSize);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.fillStyle = '#07151e';
+        ctx.fillRect(0, 0, grid.w, grid.h);
+        for (let x = 0; x < grid.w; x++) {
+            for (let y = 0; y < grid.h; y++) {
+                ctx.fillStyle = (x + y) % 2 ? '#102731' : '#132c37';
+                box(x + .5, y + .5, .479, .085);
+                ctx.fill();
+            }
         }
+        // A dim tether links the two signals behind the interactive tiles.
+        ctx.lineWidth = .026;
+        ctx.setLineDash([.025, .11]);
+        ctx.strokeStyle = '#95c5d38c';
+        line(player.x + .5, player.y + .5, shadow.x + .5, shadow.y + .5);
+        ctx.setLineDash([]);
 
-        ctx.restore();
-
-        if (useLevelData && levels[currentStageIndex]?.id === 'stage-1' && moveCount === 0) {
+        each(wallsSet, (x, y) => {
+            ctx.fillStyle = '#415561';
+            box(x, y, .45, .08);
+            ctx.fill();
+            ctx.lineWidth = .035;
+            ctx.strokeStyle = '#708792';
+            for (const d of [-.18, 0, .18]) line(x - .1 + d, y + .1 + d, x + .1 + d, y - .1 + d);
+        });
+        ctx.lineWidth = .055;
+        each(slipsSet, (x, y) => {
+            ctx.fillStyle = '#104678';
+            box(x, y, .41, .1);
+            ctx.fill();
+            ctx.strokeStyle = '#68d7ff';
+            for (const d of [-.16, 0, .16]) line(x + d - .08, y + .15, x + d + .08, y - .15);
+        });
+        each(forbiddenSet, (x, y) => {
+            ctx.strokeStyle = '#ffb063';
+            line(x - .23, y - .23, x + .23, y + .23);
+            line(x - .23, y + .23, x + .23, y - .23);
+        });
+        each(inversionSet, (x, y) => {
             ctx.save();
-            ctx.fillStyle = '#111';
-            ctx.font = `bold ${Math.round(tileSize * 0.42)}px sans-serif`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText('→', (player.x + 0.5) * tileSize, (player.y + 0.5) * tileSize);
-            ctx.fillText('←', (shadow.x + 0.5) * tileSize, (shadow.y + 0.5) * tileSize);
+            ctx.translate(x, y);
+            ctx.rotate(Math.PI / 4);
+            ctx.strokeStyle = '#ff91db';
+            box(0, 0, .25, .04);
+            ctx.stroke();
+            ctx.restore();
+            ctx.strokeStyle = '#ff91db';
+            for (const d of [-.06, .06]) line(x - .09, y + d, x + .09, y + d);
+        });
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = 'bold 36px sans-serif';
+        portals.forEach((pair, i) => {
+            ctx.fillStyle = ctx.strokeStyle = ['#c4a2ff', '#ffe390', '#92caff'][i % 3];
+            for (const [x, y] of pair) {
+                circle(x + .5, y + .5, .32);
+                ctx.stroke();
+                ctx.save();
+                ctx.translate(x + .5, y + .52);
+                ctx.scale(.01, .01);
+                ctx.fillText(String.fromCharCode(65 + i), 0, 0);
+                ctx.restore();
+            }
+        });
+
+        function shape(pos, isGreen, r) {
+            if (isGreen) circle(pos.x + .5, pos.y + .5, r);
+            else box(pos.x + .5, pos.y + .5, r, .065);
+        }
+        function target(pos, isGreen, color) {
+            ctx.strokeStyle = color;
+            ctx.lineWidth = .045;
+            shape(pos, isGreen, .384);
+            ctx.stroke();
+            ctx.fillStyle = color + '17';
+            ctx.fill();
+        }
+        target(goalA, true, green);
+        target(goalB, false, red);
+
+        const joined = player.x === shadow.x && player.y === shadow.y;
+        const opening = useLevelData && levels[currentStageIndex]?.id === 'stage-1' && moveCount === 0;
+        function piece(pos, isGreen, color) {
+            ctx.save();
+            ctx.globalAlpha = opacity;
+            const x = pos.x + .5;
+            const y = pos.y + .5;
+            if (joined) {
+                ctx.beginPath();
+                ctx.rect(isGreen ? x - .5 : x + .015, y - .5, .485, 1);
+                ctx.clip();
+            }
+            ctx.fillStyle = color;
+            ctx.shadowColor = color + '66';
+            ctx.shadowBlur = tileSize * .18;
+            shape(pos, isGreen, .275);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = '#072331';
+            ctx.lineWidth = .045;
+            if (opening && !joined) {
+                const d = isGreen ? .13 : -.13;
+                line(x - d, y, x + d, y);
+                line(x + d, y, x + .2 * d, y - .1);
+                line(x + d, y, x + .2 * d, y + .1);
+            } else {
+                shape(pos, isGreen, .096);
+                ctx.stroke();
+            }
             ctx.restore();
         }
+        piece(player, true, green);
+        piece(shadow, false, red);
+        ctx.restore();
     }
 
     function showResult(stage, previousBest, firstClear) {
@@ -2134,7 +2136,9 @@
         const record = stage && progress.stages[stage.id];
         let story = say('초록과 빨강, 두 신호가 만났어요.', 'The two signals met.');
         if (stage) {
-            story = say(`탐사 기록 ${count} / ${levels.length}개 복원`, `${count} / ${levels.length} entries recovered`);
+            story = firstClear
+                ? say(symbol + ' 원소 기록이 도감에 추가됐어요.', symbol + ' added to your archive.')
+                : say('이 원소의 최고 기록은 도감에 남아요.', 'Your best for this element stays in the archive.');
             const signal = firstClear && messages.find(([at]) => at === count);
             if (signal) story = signal[1];
         }
@@ -2147,6 +2151,12 @@
         byId('win-title').textContent = ending ? say('원소 도감 완성', 'Archive complete')
             : say(symbol + ' 연결 성공', symbol + ' linked');
         byId('win-story').textContent = story;
+        byId('win-title').style.color = spectrum(stage);
+        const fraction = stage && levels.length ? count / levels.length : 0;
+        byId('return-route').hidden = !stage;
+        byId('probe').style.left = (fraction * 100) + '%';
+        byId('route-fill').style.width = (fraction * 100) + '%';
+        byId('route-label').textContent = say('귀환 신호', 'Return signal') + ' · ' + count + ' / ' + levels.length;
         let score = say(`이번 ${moveCount}수`, `${moveCount} moves`);
         if (record) {
             score += say(` · 내 최고 ${record.bestMoves}수`, ` · Best ${record.bestMoves}`);
@@ -2613,14 +2623,20 @@
         if (app.guide.dialog.open || mapOverlay.open) return false;
         return levelActive ? target === canvas : !target.closest('button');
     }
+    let swipeId = null;
+    document.addEventListener('touchcancel', () => { swipeId = null; });
     document.addEventListener('touchstart', (e) => {
-        if (!acceptsTouch(e.target)) return;
+        swipeId = null;
+        if (e.touches.length !== 1 || !acceptsTouch(e.target)) return;
+        swipeId = e.changedTouches[0].identifier;
         touchStartX = e.changedTouches[0].screenX;
         touchStartY = e.changedTouches[0].screenY;
     });
 
     document.addEventListener('touchend', (e) => {
-        if (!acceptsTouch(e.target)) return;
+        const id = swipeId;
+        swipeId = null;
+        if (id === null || id !== e.changedTouches[0].identifier || !acceptsTouch(e.target)) return;
         touchEndX = e.changedTouches[0].screenX;
         touchEndY = e.changedTouches[0].screenY;
         handleSwipe();
