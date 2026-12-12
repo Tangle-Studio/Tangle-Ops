@@ -313,6 +313,17 @@
             font: 14px/1.5 system-ui, sans-serif;
             font-variant-numeric: tabular-nums;
         }
+        #daily-challenge {
+            width: 100%;
+            min-height: 44px;
+            margin-top: 8px;
+            border: 1px solid #61cf9b;
+            border-radius: 6px;
+            background: #113426;
+            color: #c2ffdf;
+            font: inherit;
+            cursor: pointer;
+        }
         #signal-log { margin: 8px 0; }
         #signal-log summary { cursor: pointer; padding: 10px 0; color: #8affac; }
         #signal-messages { margin: 0; padding: 0; list-style: none; }
@@ -323,6 +334,8 @@
         }
         #signal-messages strong { color: #8affac; margin-right: 8px; }
         #map-overlay, #signal-log, #signal-messages, #signal-messages li { touch-action: pan-y; }
+        .stars { color: #ffd580; letter-spacing: 1px; }
+        #win-rating:empty { display: none; }
         #win-record { color: #fff; font-variant-numeric: tabular-nums; }
         #win-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
         #win-next { background: #8affac; color: #082413; }
@@ -419,6 +432,7 @@
                     <button class="ui-btn" id="map-close" autofocus>Close</button>
                 </header>
                 <div id="map-goal" class="signal-goal"></div>
+                <button type="button" id="daily-challenge" hidden></button>
                 <details id="signal-log">
                     <summary id="signal-summary"></summary>
                     <ol id="signal-messages"></ol>
@@ -428,9 +442,10 @@
             </div>
         </dialog>
 
-        <div id="next-overlay" role="dialog" aria-labelledby="win-title" aria-describedby="win-story win-goal win-record">
+        <div id="next-overlay" role="dialog" aria-labelledby="win-title" aria-describedby="win-story win-goal win-record win-rating">
             <h2 id="win-title"></h2>
             <div id="win-record"></div>
+            <div id="win-rating" class="stars"></div>
             <div id="win-story"></div>
             <div id="win-goal" class="signal-goal"></div>
             <div id="win-actions">
@@ -1079,14 +1094,41 @@
         });
     }
 
-    function markStageClear(stage) {
+    function localDay() {
+        const now = new Date();
+        return Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000;
+    }
+
+    // Pick once per local day from the player's own collection, never from locked puzzles.
+    function dailyChallenge() {
+        const pool = levels.filter(s => getStageStatus(s.id) === 'cleared');
+        if (pool.length < 2) return null;
+        const day = localDay();
+        const previous = progress.daily;
+        if (previous?.day === day && pool.some(s => s.id === previous.id)) return previous;
+        const candidates = pool.filter(s => s.id !== previous?.id);
+        progress.daily = { day, id: candidates[day % candidates.length].id, best: null };
+        saveProgress();
+        return progress.daily;
+    }
+
+    function isDaily(stage) {
+        return !!stage && progress.daily?.id === stage.id && progress.daily.day === localDay();
+    }
+
+    function markStageClear(stage, shortestMoves) {
         if (!stage || !stage.id || !progress.stages[stage.id]) return;
         const entry = progress.stages[stage.id];
         entry.status = 'cleared';
         entry.clears = (entry.clears || 0) + 1;
+        if (Number.isInteger(shortestMoves) && shortestMoves > 0) entry.shortestMoves = shortestMoves;
         entry.clearedAt = Date.now();
         if (Number.isFinite(moveCount)) {
             entry.bestMoves = entry.bestMoves ? Math.min(entry.bestMoves, moveCount) : moveCount;
+            if (isDaily(stage)) {
+                const daily = progress.daily;
+                daily.best = daily.best === null ? moveCount : Math.min(daily.best, moveCount);
+            }
         }
         saveProgress();
         emitSpyOpsEvent('mission_complete', {
@@ -1147,6 +1189,8 @@
     });
 
     app.telemetry = {
+        dailyChallenge,
+        isDaily,
         emitSpyOpsEvent,
         emitSessionEnd,
         markStageStart,
@@ -1444,6 +1488,9 @@
         addLog(`> STAGE LOADED: ${stageId}`);
         statusText.innerText = lessons[stageId] || stage.prompt ||
             app.guide.say('두 말을 각자 자기 색 테두리에 맞춰 보세요.', 'Match both pieces to their frames.');
+        if (app.telemetry.isDaily(stage)) {
+            statusText.innerText = say('오늘의 도전 · 최단 경로를 찾아보세요.', 'Daily puzzle · Find the shortest route.');
+        }
         statusText.style.color = '#ff9900';
         if (stageId === 'stage-1') {
             addLog('> TIP: GREEN MOVES, RED MOVES OPPOSITE.');
@@ -1665,6 +1712,11 @@
         }));
     }
 
+    function stars(moves, target) {
+        if (!target || !moves || moves < target) return '';
+        return moves === target ? '★★★' : moves <= target + 2 ? '★★' : '★';
+    }
+
     function renderNode(stage) {
         const status = getStageStatus(stage.id);
         const current = levels[currentStageIndex]?.id === stage.id;
@@ -1685,13 +1737,43 @@
         const record = document.createElement('small');
         record.textContent = label;
         button.append(number, symbol, record);
+        const rating = stars(best, progress.stages[stage.id]?.shortestMoves);
+        if (rating) {
+            const badge = document.createElement('small');
+            badge.className = 'stars';
+            badge.textContent = rating;
+            badge.setAttribute('aria-label', say('별 ' + rating.length + '개', rating.length + ' of 3 stars'));
+            button.append(badge);
+        }
         button.title = stage.element?.name || stage.id;
         return button;
     }
 
+    const dailyButton = byId('daily-challenge');
+    function renderChallenge() {
+        const daily = app.telemetry.dailyChallenge();
+        dailyButton.hidden = !daily;
+        if (!daily) return;
+        const stage = stageById.get(daily.id);
+        dailyButton.value = daily.id;
+        const title = say('오늘의 도전', 'Daily puzzle') + ' · ' + stageLabel(stage);
+        dailyButton.textContent = title + (daily.best === null
+            ? say(' · 시작', ' · Play')
+            : say(' · 오늘 최고 ' + daily.best + '수', ' · Today’s best ' + daily.best));
+    }
+    dailyButton.addEventListener('click', () => {
+        // A dialog may stay open overnight. Refresh the label before starting a different board.
+        if (app.telemetry.dailyChallenge()?.id !== dailyButton.value) {
+            renderChallenge();
+            return;
+        }
+        navigateToStage(dailyButton.value);
+    });
+
     function renderMap() {
         const count = recoveredCount();
         renderSignals(count);
+        renderChallenge();
         byId('map-title').textContent = archiveName + ' · ' + count + ' / ' + levels.length;
         byId('map-note').textContent = count === levels.length && count > 0
             ? say('기록 복원 완료. 원소를 골라 최소 이동 기록에 도전하세요.', 'Archive restored. Pick an element to improve your best.')
@@ -2056,7 +2138,12 @@
             const signal = firstClear && messages.find(([at]) => at === count);
             if (signal) story = signal[1];
         }
+        if (app.telemetry.isDaily(stage)) {
+            const best = progress.daily.best;
+            story = say('오늘의 도전 완료 · 오늘 최고 ' + best + '수', 'Daily puzzle complete · Today’s best ' + best);
+        }
         byId('win-goal').textContent = stage ? nextSignal(count) : '';
+        byId('win-map').textContent = count >= 2 ? say('도감 · 오늘의 도전', 'Archive · Daily') : archiveName;
         byId('win-title').textContent = ending ? say('원소 도감 완성', 'Archive complete')
             : say(symbol + ' 연결 성공', symbol + ' linked');
         byId('win-story').textContent = story;
@@ -2066,6 +2153,12 @@
             if (previousBest && moveCount < previousBest) score += say(' · 신기록!', ' · New best!');
         }
         byId('win-record').textContent = score;
+        const target = record?.shortestMoves;
+        const rating = stars(moveCount, target);
+        const extra = moveCount - target;
+        byId('win-rating').textContent = rating ? rating + ' · ' + (extra === 0
+            ? say('최단 경로 성공!', 'Shortest route!')
+            : say('최단 ' + target + '수 · ' + extra + '수 줄여 보세요', 'Target ' + target + ' · Try ' + extra + ' fewer')) : '';
         byId('win-next').textContent = complete ? say('계속 플레이', 'Keep playing') : say('다음 판', 'Next puzzle');
         byId('win-map').hidden = !stage;
     }
@@ -2081,7 +2174,7 @@
             const stage = useLevelData ? levels[currentStageIndex] : null;
             const previousBest = stage && progress.stages[stage.id]?.bestMoves;
             const firstClear = stage && getStageStatus(stage.id) !== 'cleared';
-            markStageClear(stage);
+            markStageClear(stage, stage ? app.input.shortestMoves() : null);
             showResult(stage, previousBest, firstClear);
             updateSkipUI();
 
@@ -2242,6 +2335,12 @@
             }
         }
         return distances;
+    }
+
+    function shortestMoves() {
+        routes ??= buildRoutes();
+        const start = history[0] || { player, shadow, same: sameDirectionNextMove };
+        return routes.get(positionKey(start.player, start.shadow, start.same));
     }
 
     function guidance() {
@@ -2558,7 +2657,7 @@
     });
 
     app.input = {
-        resetHistory, preview, directions, move, guidance,
+        resetHistory, preview, directions, move, guidance, shortestMoves,
         handleSwipe
     };
 })();

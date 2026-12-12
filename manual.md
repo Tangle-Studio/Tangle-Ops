@@ -51,6 +51,8 @@ Tangle-Ops는 격자형 퍼즐 게임입니다. 녹색 유닛을 움직이면 �
 - 힌트 보기: `H` 키, 상단 상태 텍스트 롱프레스, 또는 HINT 버튼 (클리어용 힌트)
 - 엘리먼트 정보: ELEMENT 옆 `?` 버튼 (상단 팝업)
 - 현재 위치에 따라 힌트가 달라집니다. 리튬에서는 두 번째 힌트가 다음 방향을 알려 줍니다.
+- 최단 경로로 도착하면 별 3개, 최단보다 1~2수 더 쓰면 2개, 그 외에는 1개입니다. 힌트 사용은 자유이며 되돌린 수는 제외됩니다. 결과에는 이번 등급, 도감에는 최고 기록의 등급이 표시됩니다. 기존 기록은 해당 판을 다시 풀면 등급이 붙습니다.
+- 원소 2개를 모으면 도감에서 ‘오늘의 도전’을 열 수 있습니다. 기기의 현지 날짜를 기준으로 수집한 판 중 하나를 다시 풉니다. 오늘 최고와 전체 최고는 별도로 기록합니다. 도감에서 다른 판을 열면 현재 판의 위치는 초기화됩니다.
 - 원소 도감(M)에서 원소 번호, 수집 상태와 최소 이동 수를 확인합니다. 수집했거나 건너뛴 원소를 선택하면 해당 퍼즐을 다시 시작합니다.
 - 스킵: 실패 4회 또는 2분 30초 경과 시 SKIP 표시 (티어당 최대 3개, 핵심 스테이지는 스킵 불가)
 
@@ -116,6 +118,8 @@ Reduced motion shows the final positions immediately. A converging chime signals
 - Show hint: press `H`, long-press the top status text, or tap HINT (clear hints)
 - Element info: tap the `?` button next to ELEMENT (top popup)
 - Ask twice in Lithium for the next direction.
+- Earn three stars for a shortest path, two for one or two extra moves, or one for finishing. Hints are free and undone moves do not count. Results rate this run. The Archive rates your best, including older records once you replay that puzzle.
+- After two distinct clears, open the Archive for a daily replay from your collection. The puzzle changes with your device’s local date. Today’s best is separate from your all-time best. Switching puzzles resets the current board.
 - Archive (M) shows every element, its status and your best move count. Select a recovered or skipped entry to play it again.
 - Skip: appears after 4 fails or 2.5 minutes (max 3 per tier, core stages cannot be skipped)
 
