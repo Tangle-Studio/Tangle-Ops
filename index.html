@@ -211,161 +211,48 @@
         }
 
         #map-overlay {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(0, 0, 0, 0.92);
-            display: none;
-            align-items: center;
-            justify-content: center;
-            z-index: 120;
-            pointer-events: auto;
-        }
-
-        #map-overlay.active {
-            display: flex;
-        }
-
-        #map-panel {
-            width: 92%;
-            max-width: 520px;
-            max-height: 90%;
-            overflow: auto;
-            border: 1px solid #00ff41;
-            padding: 10px;
-            background: rgba(0, 10, 0, 0.9);
-            scrollbar-color: #00ff41 #050505;
-            scrollbar-width: thin;
-        }
-
-        #map-panel::-webkit-scrollbar {
-            width: 8px;
-        }
-
-        #map-panel::-webkit-scrollbar-track {
-            background: #050505;
-        }
-
-        #map-panel::-webkit-scrollbar-thumb {
-            background: #00ff41;
-            border: 2px solid #050505;
-        }
-
-        #map-panel::-webkit-scrollbar-thumb:hover {
-            background: #33ff66;
-        }
-
-        #map-title {
-            font-size: 18px;
-            margin-bottom: 6px;
-            text-align: center;
-        }
-
-        #map-note {
-            font-size: 12px;
-            color: #ff9900;
-            text-align: center;
-            margin-top: 8px;
-        }
-
-        #map-content {
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
-
-        .map-timeline {
-            position: relative;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            padding-left: 16px;
-        }
-
-        .map-timeline::before {
-            content: '';
-            position: absolute;
-            left: 8px;
-            top: 0;
-            bottom: 0;
-            width: 2px;
-            background: rgba(0, 255, 65, 0.35);
-        }
-
-        .map-item {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            font-size: 12px;
-            cursor: pointer;
-            margin-left: -12px;
-            position: relative;
-        }
-
-        .map-item.branch {
-            margin-left: 16px;
-        }
-
-        .map-item.branch::before {
-            content: '';
-            position: absolute;
-            left: -24px;
-            top: 50%;
-            width: 24px;
-            height: 2px;
-            background: rgba(0, 255, 65, 0.35);
-        }
-
-        .map-empty {
-            font-size: 12px;
-            color: #ff9900;
-            text-align: center;
-            padding: 12px 0;
-        }
-
-        .node {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            font-size: 12px;
-            cursor: pointer;
-        }
-
-        .node-dot {
-            width: 8px;
-            height: 8px;
-            border: 1px solid #00ff41;
-            border-radius: 50%;
-            background: transparent;
             box-sizing: border-box;
+            width: min(94vw, 480px);
+            max-height: 88dvh;
+            padding: 0;
+            color: #e3ffed;
+            background: #091710;
+            border: 1px solid #4bb779;
+            border-radius: 12px;
+            font: 15px/1.45 system-ui, sans-serif;
         }
-
-        .node.cleared .node-dot {
-            background: #00ff41;
+        #map-overlay::backdrop { background: #000c; }
+        #map-panel { padding: 14px; }
+        #map-panel header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        #map-title { font-size: 18px; margin: 0; }
+        #map-note { color: #adcab9; margin: 8px 0 16px; }
+        #map-content {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
+            gap: 6px;
+            max-height: 53dvh;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            padding: 3px;
         }
-
-        .node.skipped .node-dot {
-            border-color: #ff9900;
+        .node {
+            font: inherit;
+            color: #9caea1;
+            display: grid;
+            text-align: center;
+            border-radius: 6px;
+            background: #122419;
+            border: 1px solid #32483a;
+            padding: 4px;
         }
-
-        .node.skipped .node-label {
-            color: #ff9900;
-        }
-
-        .node.locked {
-            opacity: 0.3;
-            cursor: not-allowed;
-        }
-
-        .node.core .node-dot {
-            box-shadow: 0 0 0 2px rgba(0, 255, 65, 0.35);
-        }
-
-        .node.current .node-dot {
-            box-shadow: 0 0 6px rgba(0, 255, 65, 0.6);
-        }
+        .node strong { font: bold 19px/1.3 monospace; }
+        .node small { font-size: 12px; }
+        .node:not(:disabled) { cursor: pointer; }
+        .node.cleared { color: #99ffbc; border-color: #3e9760; }
+        .node.skipped { color: #ffd080; border-style: dashed; }
+        .node.current { outline: 2px solid white; }
+        #map-close, #next-overlay button { min-height: 44px; font: 15px system-ui, sans-serif; }
+        #map-close { flex-shrink: 0; }
 
         #log-console {
             width: 90%;
@@ -403,31 +290,29 @@
             opacity: 0.8;
         }
 
-        /* Overlay for "Shorts" Swipe */
         #next-overlay {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(0,0,0,0.85);
-            display: none; /* Hidden by default */
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            display: none;
             flex-direction: column;
             justify-content: center;
             align-items: center;
-            z-index: 100;
-            pointer-events: none;
+            text-align: center;
+            gap: 14px;
+            padding: 20px;
+            background: #031008f5;
+            font: 16px/1.5 system-ui, sans-serif;
+            overflow-y: auto;
+            touch-action: none;
         }
-
-        .swipe-hint {
-            font-size: 24px;
-            animation: blink 1.5s infinite;
-        }
-
-        @keyframes blink {
-            0% { opacity: 0.2; transform: translateY(0); }
-            50% { opacity: 1; transform: translateY(-20px); }
-            100% { opacity: 0.2; transform: translateY(0); }
+        #win-title { font-size: clamp(22px, 6vw, 30px); margin: 0; }
+        #win-story { color: #d7ede1; max-width: 30ch; word-break: keep-all; }
+        #win-record { color: #fff; font-variant-numeric: tabular-nums; }
+        #win-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+        #win-next { background: #8affac; color: #082413; }
+        @media (max-height: 420px) {
+            #next-overlay { gap: 6px; padding: 8px; }
         }
 
         @keyframes warningPulse {
@@ -458,6 +343,12 @@
         @media (prefers-reduced-motion: reduce) { .guide-lane span { transition: none; } }
         #guide-actions { display: flex; gap: .35rem; flex-wrap: wrap; }
         #guide-start { background: #174327; }
+        #recovery { display: flex; gap: 8px; width: min(90vw, 350px); }
+        #recovery button { flex: 1; min-height: 44px; font: 15px system-ui, sans-serif; }
+        #recovery button:disabled { color: #788579; border-color: #354037; }
+        #recovery button:not(:disabled):focus-visible { outline: 2px solid white; }
+        #recovery button { touch-action: manipulation; }
+        #hud-panel { margin-top: 0; }
     </style>
 </head>
 <body>
@@ -482,6 +373,10 @@
 
         <canvas id="gameCanvas" width="350" height="350"></canvas>
 
+        <div id="recovery">
+            <button id="undo-button" class="ui-btn" disabled>Undo</button>
+            <button id="restart-button" class="ui-btn" disabled>Restart</button>
+        </div>
         <div id="hud-panel">
             <div id="hint-box" role="status">HINT</div>
             <div id="ui-actions">
@@ -502,22 +397,32 @@
             <div>© Tangle-Studio</div>
         </div>
 
-        <div id="map-overlay">
+        <dialog id="map-overlay" aria-labelledby="map-title">
             <div id="map-panel">
-                <div id="map-title">INDEX MAP</div>
+                <header>
+                    <h2 id="map-title"></h2>
+                    <button class="ui-btn" id="map-close" autofocus>Close</button>
+                </header>
+                <div id="map-note"></div>
                 <div id="map-content"></div>
-                <div id="map-note">CLEARED + SKIPPED / NEWEST FIRST</div>
             </div>
-        </div>
+        </dialog>
 
-        <div id="next-overlay">
-            <div id="win-title" style="font-size: 40px; color:#00ff41; margin-bottom:20px;">LINK ESTABLISHED</div>
-            <div id="win-next" class="swipe-hint">▲ SWIPE UP TO WARP ▲</div>
+        <div id="next-overlay" role="dialog" aria-labelledby="win-title" aria-describedby="win-story win-record">
+            <h2 id="win-title"></h2>
+            <div id="win-record"></div>
+            <div id="win-story"></div>
+            <div id="win-actions">
+                <button class="ui-btn" id="win-next"></button>
+                <button class="ui-btn" id="win-replay"></button>
+                <button class="ui-btn" id="win-map"></button>
+            </div>
         </div>
     </div>
 
 <dialog id="howto" aria-labelledby="guide-title" aria-describedby="guide-goal">
     <h2 id="guide-title"></h2>
+    <p id="guide-mission"></p>
     <p id="guide-goal"></p>
     <div id="guide-board" aria-hidden="true">
         <div class="guide-lane"><span>■ →</span></div>
@@ -863,6 +768,7 @@
     const cues = {
         move: [[360, 455], [620, 495]],
         blocked: [[145, 115]],
+        join: [[392, 523], [784, 523]],
         slip: [[320, 430], [430, 640]],
         portal: [[300, 670], [670, 460]],
         inversion: [[350, 440], [460, 580]],
@@ -917,8 +823,8 @@
     const help = byId('guide-button');
     help.textContent = say('사용법', 'How to play');
     byId('hint-button').textContent = say('힌트', 'Hint');
-    byId('win-title').textContent = say('두 말이 도착했어요!', 'LINK ESTABLISHED');
-    byId('win-next').textContent = say('화면을 탭하거나 Enter를 눌러 다음 판으로', 'Tap or press Enter to continue');
+    byId('guide-mission').textContent = say('탐사선의 원소 기록이 흩어졌어요. 두 신호를 연결해 한 칸씩 되찾아 주세요.',
+        'The probe lost its element archive. Link two signals to recover each entry.');
     byId('guide-title').textContent = say('두 말을 함께 움직여 보세요', 'Move two pieces with one swipe');
     byId('guide-goal').textContent = say('초록 말은 손가락을 따라가고 빨간 말은 반대로 가요. 두 말이 각자 자기 색 테두리에 동시에 들어가면 성공이에요.', 'Green follows your swipe. Red moves the other way. Put both pieces inside their matching frames at the same time.');
     let initialStart = null;
@@ -1081,7 +987,9 @@
         }
         stages.forEach((stage) => {
             if (!stage || !stage.id) return;
-            if (!progress.stages[stage.id]) {
+            const saved = progress.stages[stage.id];
+            if (saved?.status === 'skipped' && saved.clears > 0) saved.status = 'cleared';
+            if (!saved) {
                 progress.stages[stage.id] = {
                     status: 'unplayed',
                     attempts: 0,
@@ -1172,6 +1080,7 @@
     function markStageSkip(stage) {
         if (!stage || !stage.id || !progress.stages[stage.id]) return;
         const entry = progress.stages[stage.id];
+        if (entry.status === 'cleared') return;
         entry.status = 'skipped';
         entry.skips = (entry.skips || 0) + 1;
         entry.lastPlayedAt = Date.now();
@@ -1263,6 +1172,7 @@
         statusText.style.color = "#ff9900";
         setStageHints(null);
         hideHint();
+        app.input.resetHistory();
         updateStageMeta(null);
         updateMoveLimitUI();
         updateSkipUI();
@@ -1389,7 +1299,7 @@
         if (!levelActive || !useLevelData || levels.length === 0) return false;
         const stage = levels[currentStageIndex];
         if (!stage || !stage.id) return false;
-        if (coreStageIds.has(stage.id)) return false;
+        if (coreStageIds.has(stage.id) || getStageStatus(stage.id) === 'cleared') return false;
         const stats = getTierStats(stage.tier || 1);
         if (stats.skipped >= CHAPTER_SKIP_LIMIT) return false;
         const timeElapsed = Date.now() - stageStartTime;
@@ -1448,8 +1358,9 @@
     function getNextStageIndex() {
         let nextIndex = currentStageIndex + 1;
         if (nextIndex >= levels.length) {
-            nextIndex = 0;
-            addLog('> PROTOCOL LOOP: STAGE RESET.');
+            const missing = levels.findIndex(stage => getStageStatus(stage.id) !== 'cleared');
+            nextIndex = Math.max(0, missing);
+            if (nextIndex === currentStageIndex && levelResult === 'skip') nextIndex = 0;
         }
         const currentStage = levels[currentStageIndex];
         const nextStage = levels[nextIndex];
@@ -1490,6 +1401,24 @@
         closeMap();
     }
 
+    const say = app.guide.say;
+    const lessons = {
+        'stage-1': say('오른쪽으로 한 번 밀어 보세요. 한 번에 한 칸씩 가요.', 'Swipe right or press →. One step per swipe.'),
+        'stage-2': say('초록 말이 내려가면 빨간 말은 어디로 갈까요?', 'If green goes down, where will red go?'),
+        'stage-3': say('파란 칸을 밟으면 한 칸 더 미끄러져요.', 'Blue slides a piece one extra square.'),
+        'stage-4': say('한쪽이 벽에 막히면 다른 말도 멈춰요.', 'A wall in either path stops both pieces.'),
+        'stage-5': say('두 말이 겹쳐도 계속 움직일 수 있어요.', 'The pieces can share a square and move apart again.'),
+        'stage-6': say('파란 칸 다음이 보드 밖이면 그 칸에서 멈춰요.', 'Blue stops the slide if the next step would leave the board.'),
+        'stage-7': say('한쪽만 더 멀리 가려면 어느 말을 미끄러뜨려야 할까요?', 'Which piece needs an extra step on blue?'),
+        'stage-8': say('벽을 피하면서 파란 칸에 들어갈 방향을 정해 보세요.', 'Plan which way to enter blue while avoiding the wall.'),
+        'stage-9': say('한쪽이 먼저 도착해도 잠시 목표에서 나올 수 있어요.', 'Either piece can leave its frame and return later.'),
+        'stage-10': say('마지막 연습이에요. 두 말의 길을 먼저 그려 보세요.', 'Last practice puzzle. Trace both paths before moving.')
+    };
+
+    function isLesson(stage) {
+        return !!stage && Object.hasOwn(lessons, stage.id);
+    }
+
     function loadStage(stage) {
         grid = stage.grid || { w: 5, h: 5 };
         tileSize = canvas.width / grid.w;
@@ -1516,13 +1445,8 @@
         levelResult = 'active';
         nextOverlay.style.display = 'none';
         addLog(`> STAGE LOADED: ${stageId}`);
-        statusText.innerText = stage.prompt || 'ALIGN QUANTUM NODES';
-        const openingPrompts = {
-            'stage-1': '게임판을 오른쪽으로 밀거나 → 키를 눌러 보세요.',
-            'stage-2': '두 말을 각자 자기 색 테두리에 맞춰 보세요.',
-            'stage-3': '파란 칸을 밟으면 한 칸 더 미끄러져요.'
-        };
-        if (openingPrompts[stageId]) statusText.innerText = app.guide.say(openingPrompts[stageId], stage.prompt);
+        statusText.innerText = lessons[stageId] || stage.prompt ||
+            app.guide.say('두 말을 각자 자기 색 테두리에 맞춰 보세요.', 'Match both pieces to their frames.');
         statusText.style.color = '#ff9900';
         if (stageId === 'stage-1') {
             addLog('> TIP: GREEN MOVES, RED MOVES OPPOSITE.');
@@ -1534,6 +1458,7 @@
         }
         updateStageMeta(stage);
         updateMoveLimitUI();
+        app.input.resetHistory();
         markStageStart(stage);
         draw();
     }
@@ -1597,11 +1522,10 @@
     }
 
     function shuffleLevelsByTier(stages) {
-        const openingIds = ['stage-1', 'stage-2', 'stage-3'];
-        const opening = openingIds.map(id => stages.find(stage => stage.id === id)).filter(Boolean);
+        const opening = stages.filter(isLesson).sort((a, b) => stageNumber(a) - stageNumber(b));
         const grouped = {};
         for (const stage of stages) {
-            if (opening.includes(stage)) continue;
+            if (isLesson(stage)) continue;
             const tier = stage.tier || 1;
             if (!grouped[tier]) grouped[tier] = [];
             grouped[tier].push(stage);
@@ -1642,6 +1566,7 @@
     });
 
     app.stageFlow = {
+        isLesson,
         loadLevels,
         loadStage,
         advanceStage
@@ -1655,68 +1580,101 @@
     const app = window.TangleOps = window.TangleOps || {};
     let boundaryTimer;
 
-    function renderNode(stage, tierUnlocked) {
-        const classes = ['node', 'map-item'];
+    const say = app.guide.say;
+    const byId = id => document.getElementById(id);
+    const archiveName = say('원소 도감', 'Archive');
+    mapButton.textContent = archiveName;
+    byId('map-close').textContent = say('닫기', 'Close');
+    byId('map-close').addEventListener('click', closeMap);
+    byId('win-map').textContent = archiveName;
+    byId('win-map').addEventListener('click', openMap);
+    byId('win-replay').textContent = say('다시 도전', 'Replay');
+    byId('win-replay').addEventListener('click', () => {
+        if (useLevelData) loadStage(levels[currentStageIndex]);
+        else initRandomStage();
+    });
+    byId('win-next').addEventListener('click', advanceStage);
+
+    function recoveredCount() {
+        return levels.filter(stage => getStageStatus(stage.id) === 'cleared').length;
+    }
+
+    function renderNode(stage) {
         const status = getStageStatus(stage.id);
-        if (status === 'cleared') classes.push('cleared');
-        if (status === 'skipped') {
-            classes.push('skipped');
-            classes.push('branch');
+        const current = levels[currentStageIndex]?.id === stage.id;
+        const best = progress.stages[stage.id]?.bestMoves;
+        let label = say('미수집', 'Missing');
+        if (status === 'skipped') label = say('건너뜀', 'Skipped');
+        if (status === 'cleared') {
+            label = best ? say(best + '수', best + ' moves') : say('수집', 'Found');
         }
-        if (!tierUnlocked) classes.push('locked');
-        if (coreStageIds.has(stage.id)) classes.push('core');
-        if (levels[currentStageIndex] && stage.id === levels[currentStageIndex].id) {
-            classes.push('current');
-        }
-        return `<div class="${classes.join(' ')}" data-stage-id="${stage.id}">` +
-            `<span class="node-dot"></span>` +
-            `<span class="node-label">${stageLabel(stage)}</span>` +
-            `</div>`;
+        const button = document.createElement('button');
+        button.className = 'node ' + status + (current ? ' current' : '');
+        button.setAttribute('data-stage-id', stage.id);
+        button.disabled = !isStageVisible(stage);
+        const number = document.createElement('small');
+        number.textContent = stageNumber(stage);
+        const symbol = document.createElement('strong');
+        symbol.textContent = stage.element?.symbol || '·';
+        const record = document.createElement('small');
+        record.textContent = label;
+        button.append(number, symbol, record);
+        button.title = stage.element?.name || stage.id;
+        return button;
     }
 
     function renderMap() {
-        if (!mapContent) return;
-        const cleared = levels
-            .filter((stage) => stage && stage.id && isStageVisible(stage))
-            .map((stage) => ({ stage, entry: progress.stages[stage.id] }))
-            .sort((a, b) => {
-                const timeA = a.entry.clearedAt || a.entry.skippedAt || a.entry.lastPlayedAt || 0;
-                const timeB = b.entry.clearedAt || b.entry.skippedAt || b.entry.lastPlayedAt || 0;
-                if (timeA !== timeB) return timeB - timeA;
-                return stageNumber(a.stage) - stageNumber(b.stage);
-            });
-
-        if (cleared.length === 0) {
-            mapContent.innerHTML = '<div class="map-empty">NO HISTORY YET.</div>';
-            return;
-        }
-
-        let html = '<div class="map-timeline">';
-        cleared.forEach((item) => {
-            html += renderNode(item.stage, true);
-        });
-        html += '</div>';
-        mapContent.innerHTML = html;
+        const count = recoveredCount();
+        byId('map-title').textContent = archiveName + ' · ' + count + ' / ' + levels.length;
+        byId('map-note').textContent = count === levels.length && count > 0
+            ? say('기록 복원 완료. 원소를 골라 최소 이동 기록에 도전하세요.', 'Archive restored. Pick an element to improve your best.')
+            : say('원소 기호 아래에 최소 이동 수가 표시돼요. 수집했거나 건너뛴 원소를 누르면 그 판부터 시작해요.',
+                'Cards show your fewest moves. Select a recovered or skipped element to start that puzzle.');
+        const sorted = [...levels].sort((a, b) => stageNumber(a) - stageNumber(b));
+        mapContent.replaceChildren(...sorted.map(renderNode));
     }
 
     function openMap() {
-        if (!mapOverlay) return;
+        if (mapOverlay.open || !useLevelData) return;
         renderMap();
-        mapOverlay.classList.add('active');
+        mapOverlay.showModal();
+        mapContent.querySelector('.current')?.scrollIntoView({ block: 'nearest' });
     }
 
     function closeMap() {
-        if (!mapOverlay) return;
-        mapOverlay.classList.remove('active');
+        if (mapOverlay.open) mapOverlay.close();
     }
 
     function toggleMap() {
         if (!mapOverlay) return;
-        if (mapOverlay.classList.contains('active')) {
+        if (mapOverlay.open) {
             closeMap();
         } else {
             openMap();
         }
+    }
+
+    // Only the ten small practice boards use this shortest-path search.
+    function nextLessonStep() {
+        const queue = [{ player, shadow, same: sameDirectionNextMove }];
+        const visited = new Set();
+        for (const current of queue) {
+            const a = current.player;
+            const b = current.shadow;
+            if (a.x === goalA.x && a.y === goalA.y && b.x === goalB.x && b.y === goalB.y) {
+                return current.first;
+            }
+            const key = [a.x, a.y, b.x, b.y, current.same].join(',');
+            if (visited.has(key)) continue;
+            visited.add(key);
+            for (const [dx, dy] of app.input.directions) {
+                const next = app.input.preview(a, b, current.same, dx, dy);
+                if (next.blocked) continue;
+                next.first = current.first || (dx > 0 ? '→' : dx < 0 ? '←' : dy > 0 ? '↓' : '↑');
+                queue.push(next);
+            }
+        }
+        return null;
     }
 
     function showHint() {
@@ -1725,15 +1683,20 @@
             setStageHints(null);
         }
         const stageId = useLevelData && levels[currentStageIndex]?.id;
+        const lesson = levelActive && useLevelData && app.stageFlow.isLesson(levels[currentStageIndex]);
         let hint = stageHints[stageHintIndex % stageHints.length];
-        const say = app.guide.say;
         if (levelActive && (stageId === 'stage-1' || stageId === 'stage-2')) {
             const dx = goalA.x - player.x;
             const dy = goalA.y - player.y;
             const direction = dx > 0 ? '→' : dx < 0 ? '←' : dy > 0 ? '↓' : '↑';
             const steps = Math.abs(dx || dy);
-            hint = say(`초록 말을 ${direction} 방향으로 ${steps}칸 움직여 보세요. 빨간 말은 반대로 가요.`,
+            hint = say(`초록 말을 ${direction} 방향으로 ${steps}번 움직여 보세요. 한 번에 한 칸씩 가요.`,
                 `Move green ${direction} by ${steps} ${steps === 1 ? 'square' : 'squares'}. Red goes the other way.`);
+        } else if (lesson && (stageId !== 'stage-3' || stageHintIndex > 0)) {
+            const arrow = nextLessonStep();
+            hint = arrow ? say(`이번에는 초록 말을 ${arrow} 방향으로 한 번 움직여 보세요.`,
+                `Move green one step ${arrow}.`) :
+                say('한 수 되돌려 다른 길을 찾아보세요.', 'Undo one move and try a different path.');
         } else if (stageId === 'stage-3') {
             if (levelActive && shadow.x === goalB.x && shadow.y === goalB.y) {
                 hint = say('빨간 말은 목표에서 잠깐 나와도 돼요. 두 말이 마지막에 함께 도착하면 돼요.',
@@ -1750,24 +1713,25 @@
         if (hintTimer) {
             clearTimeout(hintTimer);
         }
-        if (levelActive && ['stage-1', 'stage-2', 'stage-3'].includes(stageId)) return;
+        if (lesson) return;
         hintTimer = setTimeout(() => {
             hideHint();
         }, 3000);
     }
 
     function hideHint() {
+        if (useLevelData && app.stageFlow.isLesson(levels[currentStageIndex])) stageHintIndex = 0;
         if (!hintBox) return;
         hintBox.classList.remove('active');
     }
 
     function showBoundary(piece, dx, dy) {
-        if (!useLevelData || levels[currentStageIndex]?.id !== 'stage-3') return;
-        const say = app.guide.say;
+        if (!useLevelData || !app.stageFlow.isLesson(levels[currentStageIndex])) return;
         const name = piece === shadow ? say('빨간 말', 'Red') : say('초록 말', 'Green');
         const edge = dx < 0 ? say('왼쪽', 'left') : dx > 0 ? say('오른쪽', 'right')
             : dy < 0 ? say('위쪽', 'top') : say('아래쪽', 'bottom');
         clearTimeout(hintTimer);
+        stageHintIndex = 0;
         hintBox.innerText = say(`${name}이 ${edge} 끝에 닿아서 두 말이 멈췄어요.`,
             `${name} reached the ${edge} edge, so both pieces stopped.`);
         hintBox.classList.add('active');
@@ -1817,7 +1781,7 @@
     function updateMoveLimitUI() {
         if (!moveText || !moveFill) return;
         if (moveLimit === null) {
-            moveText.innerText = 'MOVES: ∞';
+            moveText.innerText = say(`이동 ${moveCount}수 · 제한 없음`, `MOVES: ${moveCount} / ∞`);
             moveText.style.color = '#00ff41';
             moveText.classList.remove('danger');
             moveFill.style.width = '100%';
@@ -1828,7 +1792,7 @@
         const remaining = Math.max(0, moveLimit - moveCount);
         const percent = moveLimit > 0 ? (remaining / moveLimit) * 100 : 0;
         const danger = remaining <= Math.max(3, Math.ceil(moveLimit * 0.15));
-        moveText.innerText = `MOVES LEFT: ${remaining}`;
+        moveText.innerText = say(`남은 이동 ${remaining}수`, `MOVES LEFT: ${remaining}`);
         moveText.style.color = danger ? '#ff3333' : '#ff9900';
         moveText.classList.toggle('danger', danger);
         moveFill.style.width = `${percent}%`;
@@ -1843,13 +1807,73 @@
         stageText.innerText = total ? `STAGE ${displayIndex} / ${total}` : 'STAGE --';
         if (stage && stage.element) {
             const el = stage.element;
-            elementText.innerText = `ELEMENT ${el.number}: ${el.symbol} (${el.name})`;
+            elementText.innerText = el.number === 119
+                ? say('119 · Uue (가상의 탐사 기록)', '119 · Uue (fictional entry)')
+                : `ELEMENT ${el.number}: ${el.symbol} (${el.name})`;
         } else {
             elementText.innerText = 'ELEMENT --';
         }
     }
 
+    let animationFrame = null;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    function stopMotion() {
+        if (animationFrame !== null) cancelAnimationFrame(animationFrame);
+        animationFrame = null;
+    }
+
     function draw() {
+        stopMotion();
+        paintBoard(player, shadow);
+    }
+
+    function animateMove(before, next, justJoined) {
+        stopMotion();
+        clearTimeout(boundaryTimer);
+        if (reducedMotion.matches) {
+            draw();
+            return;
+        }
+
+        // The logical move is already committed. Paint only the current transition.
+        const start = performance.now();
+        const duration = next.portalUsed ? 180 : next.slid ? 170 : 115;
+        function frame(now) {
+            const elapsed = Math.max(0, now - start);
+            const t = Math.min(1, elapsed / duration);
+            const fraction = 1 - (1 - t) ** 2;
+            function position(a, b) {
+                if (t === 1) return b;
+                if (next.portalUsed) return t < 0.5 ? a : b;
+                return { x: a.x + (b.x - a.x) * fraction, y: a.y + (b.y - a.y) * fraction };
+            }
+            const green = position(before.player, next.player);
+            const red = position(before.shadow, next.shadow);
+            const opacity = next.portalUsed ? 0.25 + 0.75 * Math.abs(2 * t - 1) : 1;
+            paintBoard(green, red, opacity);
+            const pulse = (elapsed - duration) / 160;
+            if (justJoined && pulse >= 0 && pulse < 1) {
+                ctx.save();
+                ctx.strokeStyle = '#d4fff1';
+                ctx.lineWidth = 2;
+                ctx.globalAlpha = 1 - pulse;
+                ctx.beginPath();
+                ctx.arc((green.x + 0.5) * tileSize, (green.y + 0.5) * tileSize,
+                    tileSize * (0.39 + 0.1 * pulse), 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+            if (t < 1 || (justJoined && pulse < 1)) {
+                animationFrame = requestAnimationFrame(frame);
+            } else {
+                animationFrame = null;
+            }
+        }
+        frame(start);
+    }
+
+    function paintBoard(player, shadow, opacity = 1) {
         ctx.fillStyle = '#111';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -1868,7 +1892,7 @@
             ctx.stroke();
         }
 
-        ctx.fillStyle = '#1b1b1b';
+        ctx.fillStyle = '#46564c';
         for (const key of wallsSet) {
             const [x, y] = key.split(',').map(Number);
             ctx.fillRect(x * tileSize, y * tileSize, tileSize, tileSize);
@@ -1930,12 +1954,25 @@
         ctx.strokeStyle = '#ff3333';
         ctx.strokeRect(goalB.x * tileSize + goalInset, goalB.y * tileSize + goalInset, tileSize - goalInset * 2, tileSize - goalInset * 2);
 
+        ctx.save();
+        ctx.globalAlpha = opacity;
         const pad = tileSize * 0.22;
+        const size = tileSize - pad * 2;
+        const together = player.x === shadow.x && player.y === shadow.y;
+        const left = player.x * tileSize + pad;
+        const top = player.y * tileSize + pad;
         ctx.fillStyle = '#00ff41';
-        ctx.fillRect(player.x * tileSize + pad, player.y * tileSize + pad, tileSize - pad * 2, tileSize - pad * 2);
-
+        ctx.fillRect(left, top, size, size);
         ctx.fillStyle = '#ff3333';
-        ctx.fillRect(shadow.x * tileSize + pad, shadow.y * tileSize + pad, tileSize - pad * 2, tileSize - pad * 2);
+        if (together) {
+            ctx.fillRect(left + size / 2, top, size / 2, size);
+            ctx.fillStyle = '#111';
+            ctx.fillRect(left + size / 2 - 1, top, 2, size);
+        } else {
+            ctx.fillRect(shadow.x * tileSize + pad, shadow.y * tileSize + pad, size, size);
+        }
+
+        ctx.restore();
 
         if (useLevelData && levels[currentStageIndex]?.id === 'stage-1' && moveCount === 0) {
             ctx.save();
@@ -1949,6 +1986,37 @@
         }
     }
 
+    function showResult(stage, previousBest, firstClear) {
+        const count = recoveredCount();
+        const complete = stage && count === levels.length;
+        const ending = complete && firstClear;
+        const symbol = stage?.element?.symbol || '';
+        const record = stage && progress.stages[stage.id];
+        let story = say('초록과 빨강, 두 신호가 만났어요.', 'The two signals met.');
+        if (stage) {
+            story = say(`탐사 기록 ${count} / ${levels.length}개 복원`, `${count} / ${levels.length} entries recovered`);
+            if (firstClear && count === 1) story = say('탐사선에서 첫 답이 왔어요. “여기서도 두 빛이 보여요.”',
+                'The probe replies for the first time. “We see both lights from here.”');
+            if (firstClear && count === 10) story = say('희미한 신호가 좌표로 바뀌었어요. 이제부터는 남은 이동 수도 확인하세요.',
+                'The signal resolves into coordinates. Watch your move budget from here.');
+            if (firstClear && count === 60) story = say('흩어진 좌표가 이어져 탐사선의 귀환 경로가 드러나요.',
+                'The coordinates trace a route home for the probe.');
+            if (ending) story = say('마지막 신호가 이어지자 탐사선이 돌아왔어요. 첫 교신 때 보인 두 빛은 지구에서 보낸 귀환 신호였어요.',
+                'The final link guides the probe home. Those two lights in its first message were Earth’s beacons.');
+        }
+        byId('win-title').textContent = ending ? say('원소 도감 완성', 'Archive complete')
+            : say(symbol + ' 연결 성공', symbol + ' linked');
+        byId('win-story').textContent = story;
+        let score = say(`이번 ${moveCount}수`, `${moveCount} moves`);
+        if (record) {
+            score += say(` · 내 최고 ${record.bestMoves}수`, ` · Best ${record.bestMoves}`);
+            if (previousBest && moveCount < previousBest) score += say(' · 신기록!', ' · New best!');
+        }
+        byId('win-record').textContent = score;
+        byId('win-next').textContent = complete ? say('계속 플레이', 'Keep playing') : say('다음 판', 'Next puzzle');
+        byId('win-map').hidden = !stage;
+    }
+
     function checkWin() {
         if (player.x === goalA.x && player.y === goalA.y &&
             shadow.x === goalB.x && shadow.y === goalB.y) {
@@ -1957,11 +2025,17 @@
             statusText.innerText = app.guide.say('두 말이 도착했어요!', 'SYNC COMPLETE - SWIPE UP');
             statusText.style.color = '#00ff41';
             addLog('SUCCESS: NODES LINKED.');
-            markStageClear(levels[currentStageIndex]);
+            const stage = useLevelData ? levels[currentStageIndex] : null;
+            const previousBest = stage && progress.stages[stage.id]?.bestMoves;
+            const firstClear = stage && getStageStatus(stage.id) !== 'cleared';
+            markStageClear(stage);
+            showResult(stage, previousBest, firstClear);
             updateSkipUI();
 
             setTimeout(() => {
-                if (levelResult === 'win') nextOverlay.style.display = 'flex';
+                if (levelResult !== 'win' || (stage && levels[currentStageIndex] !== stage)) return;
+                nextOverlay.style.display = 'flex';
+                if (!mapOverlay.open) byId('win-next').focus();
             }, 300);
         }
     }
@@ -1996,6 +2070,7 @@
     app.render = {
         draw,
         showBoundary,
+        animateMove,
         addLog,
         renderMap
     };
@@ -2011,110 +2086,155 @@
         app.guide.play('blocked');
     }
 
+    const undoButton = document.getElementById('undo-button');
+    const restartButton = document.getElementById('restart-button');
+    const say = app.guide.say;
+    const directions = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    const history = [];
+    let openingMessage = '';
+    undoButton.textContent = say('한 수 되돌리기', 'Undo');
+    restartButton.textContent = say('다시 시작', 'Restart');
+
+    function stepPiece(pos, dx, dy, blockedFor) {
+        const entry = applyPortal(pos);
+        const slide = applySlip(entry.pos, dx, dy, blockedFor);
+        const exit = entry.used ? { pos: slide, used: true } : applyPortal(slide);
+        return { pos: exit.pos, portal: exit.used, slid: slide !== entry.pos };
+    }
+
+    // Previewing a direction must not spend a move or consume a pending inversion.
+    function preview(a, b, same, dx, dy) {
+        const sx = same ? dx : -dx;
+        const sy = same ? dy : -dy;
+        const nextA = { x: a.x + dx, y: a.y + dy };
+        const nextB = { x: b.x + sx, y: b.y + sy };
+        if (!inBounds(nextA)) return { blocked: 'OUTSIDE GRID (A)', edge: [a, dx, dy] };
+        if (!inBounds(nextB)) return { blocked: 'OUTSIDE GRID (B)', edge: [b, sx, sy] };
+        if (isBlockedForPlayer(nextA)) return { blocked: 'WALL OR FORBIDDEN TILE (A)' };
+        if (isBlockedForShadow(nextB)) return { blocked: 'WALL COLLISION (B)' };
+
+        const green = stepPiece(nextA, dx, dy, isBlockedForPlayer);
+        const red = stepPiece(nextB, sx, sy, isBlockedForShadow);
+        return {
+            player: green.pos, shadow: red.pos,
+            same: checkInversion(green.pos) || checkInversion(red.pos),
+            portalUsed: green.portal || red.portal,
+            slid: green.slid || red.slid
+        };
+    }
+
+    function hasExit() {
+        return directions.some(([dx, dy]) => {
+            const next = preview(player, shadow, sameDirectionNextMove, dx, dy);
+            if (next.blocked) return false;
+            return next.player.x !== player.x || next.player.y !== player.y ||
+                next.shadow.x !== shadow.x || next.shadow.y !== shadow.y ||
+                next.same !== sameDirectionNextMove;
+        });
+    }
+
+    function refreshControls() {
+        undoButton.disabled = !levelActive || history.length === 0;
+        restartButton.disabled = levelResult === 'win' || (levelActive && !history.length);
+        if (!levelActive) return;
+        if (!hasExit()) {
+            statusText.innerText = say('길이 막혔어요. 한 수 되돌리거나 다시 시작하세요.', 'No moves left. Undo or restart.');
+        } else if (sameDirectionNextMove) {
+            statusText.innerText = say('다음 한 수는 두 말이 같은 방향으로 가요.', 'Next move: both pieces go the same way.');
+        } else if (player.x === shadow.x && player.y === shadow.y) {
+            statusText.innerText = say('두 말이 한 칸에 겹쳤어요. 초록 말을 움직여 보세요.', 'Both pieces share a square. Move green to separate them.');
+        } else if (useLevelData && levels[currentStageIndex].id === 'stage-1' && moveCount > 0) {
+            statusText.innerText = say('두 말을 같은 색 테두리에 맞춰 보세요.', 'Match each piece to its frame.');
+        } else {
+            statusText.innerText = openingMessage;
+        }
+    }
+
+    function resetHistory() {
+        history.length = 0;
+        openingMessage = statusText.innerText;
+        refreshControls();
+    }
+
+    function undo() {
+        if (undoButton.disabled) return;
+        const before = history.pop();
+        player = before.player;
+        shadow = before.shadow;
+        sameDirectionNextMove = before.same;
+        moveCount = history.length;
+        hideHint();
+        updateMoveLimitUI();
+        refreshControls();
+        draw();
+    }
+
+    function restart() {
+        if (restartButton.disabled) return;
+        if (useLevelData) loadStage(levels[currentStageIndex]);
+        else initRandomStage();
+    }
+
+    undoButton.addEventListener('click', undo);
+    restartButton.addEventListener('click', restart);
+
     function move(dx, dy) {
         if (!levelActive) return;
-
-        const useSameDirection = sameDirectionNextMove;
-        sameDirectionNextMove = false;
-
-        const shadowDx = useSameDirection ? dx : -dx;
-        const shadowDy = useSameDirection ? dy : -dy;
-
-        let nextP = { x: player.x + dx, y: player.y + dy };
-        let nextS = { x: shadow.x + shadowDx, y: shadow.y + shadowDy };
-
-        if (!inBounds(nextP)) {
-            blocked('MOVE BLOCKED: OUTSIDE GRID (A).');
-            app.render.showBoundary(player, dx, dy);
-            return;
-        }
-        if (!inBounds(nextS)) {
-            blocked('MOVE BLOCKED: OUTSIDE GRID (B).');
-            app.render.showBoundary(shadow, shadowDx, shadowDy);
-            return;
-        }
-        if (isBlockedForPlayer(nextP)) {
-            blocked('MOVE BLOCKED: WALL OR FORBIDDEN TILE (A).');
-            return;
-        }
-        if (isBlockedForShadow(nextS)) {
-            blocked('MOVE BLOCKED: WALL COLLISION (B).');
+        const next = preview(player, shadow, sameDirectionNextMove, dx, dy);
+        if (next.blocked) {
+            blocked('MOVE BLOCKED: ' + next.blocked + '.');
+            if (next.edge) app.render.showBoundary(...next.edge);
             return;
         }
 
-        player = nextP;
-        shadow = nextS;
-
-        let portalUsed = false;
-        let playerWarped = false;
-        let shadowWarped = false;
-
-        let portalResult = applyPortal(player);
-        player = portalResult.pos;
-        playerWarped = portalResult.used;
-        portalUsed = portalUsed || portalResult.used;
-
-        portalResult = applyPortal(shadow);
-        shadow = portalResult.pos;
-        shadowWarped = portalResult.used;
-        portalUsed = portalUsed || portalResult.used;
-
-        const beforeSlipA = player;
-        const beforeSlipB = shadow;
-        player = applySlip(player, dx, dy, isBlockedForPlayer);
-        shadow = applySlip(shadow, shadowDx, shadowDy, isBlockedForShadow);
-        const slid = player !== beforeSlipA || shadow !== beforeSlipB;
-
-        if (!playerWarped) {
-            portalResult = applyPortal(player);
-            player = portalResult.pos;
-            portalUsed = portalUsed || portalResult.used;
-        }
-
-        if (!shadowWarped) {
-            portalResult = applyPortal(shadow);
-            shadow = portalResult.pos;
-            portalUsed = portalUsed || portalResult.used;
-        }
-
-        if (checkInversion(player) || checkInversion(shadow)) {
-            sameDirectionNextMove = true;
-        }
+        const before = { player, shadow, same: sameDirectionNextMove };
+        history.push(before);
+        player = next.player;
+        shadow = next.shadow;
+        sameDirectionNextMove = next.same;
+        const { portalUsed, slid } = next;
 
         moveCount += 1;
         updateMoveLimitUI();
-        if (moveLimit !== null && moveCount > moveLimit) {
-            levelActive = false;
-            levelResult = 'fail';
-            statusText.innerText = 'MOVE LIMIT HIT';
-            statusText.style.color = '#ff3333';
-            addLog('MISSION FAILED: MOVE LIMIT EXCEEDED.');
-            stageFailCount += 1;
-            markStageFail(levels[currentStageIndex], 'move_limit');
-            app.guide.play('fail');
-            updateSkipUI();
-            updateMoveLimitUI();
-            return;
-        }
-
         addLog(`> MOVE(${dx}, ${dy}) | ENTANGLEMENT: OK`);
         if (portalUsed) {
             addLog('> PORTAL WARP.');
         }
-        draw();
+        const joined = player.x === shadow.x && player.y === shadow.y;
+        const justJoined = joined && (before.player.x !== before.shadow.x || before.player.y !== before.shadow.y);
+        app.render.animateMove(before, next, justJoined);
         checkWin();
+        if (levelActive && moveLimit !== null && moveCount >= moveLimit) {
+            levelActive = false;
+            levelResult = 'fail';
+            statusText.innerText = say('이동 수를 다 썼어요. 다시 시작해 보세요.', 'Out of moves. Restart to try again.');
+            statusText.style.color = '#ff6565';
+            hideHint();
+            markStageFail(levels[currentStageIndex], 'move_limit');
+            app.guide.play('fail');
+            updateSkipUI();
+            refreshControls();
+            return;
+        }
+        refreshControls();
         if (levelResult === 'win') app.guide.play('win');
         else if (portalUsed) app.guide.play('portal');
         else if (slid) app.guide.play('slip');
         else if (sameDirectionNextMove) app.guide.play('inversion');
+        else if (justJoined) app.guide.play('join');
         else app.guide.play('move');
-        if (useLevelData && ['stage-1', 'stage-2', 'stage-3'].includes(levels[currentStageIndex].id)) hideHint();
+        if (useLevelData && app.stageFlow.isLesson(levels[currentStageIndex])) hideHint();
     }
 
     // Input listeners
     document.addEventListener('keydown', (e) => {
         if (app.guide.dialog.open) return;
-        if (mapOverlay.classList.contains('active') && e.key.toLowerCase() !== 'm') return;
+        if (mapOverlay.open && e.key.toLowerCase() !== 'm') return;
+        if (levelResult === 'win' && e.target.closest?.('#win-actions') &&
+            (e.key === 'Enter' || e.key === ' ')) return;
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key.toLowerCase() === 'z') { undo(); return; }
+        if (e.key.toLowerCase() === 'r') { restart(); return; }
         if (e.key.startsWith('Arrow')) e.preventDefault();
         if (e.key === 'h' || e.key === 'H') {
             showHint();
@@ -2213,10 +2333,7 @@
             if (!node || !mapContent.contains(node)) return;
             const stageId = node.getAttribute('data-stage-id');
             if (!stageId) return;
-            if (node.classList.contains('locked')) {
-                addLog('> MAP LOCKED: CLEAR PREVIOUS TIER.');
-                return;
-            }
+            if (node.disabled) return;
             navigateToStage(stageId);
         });
     }
@@ -2240,7 +2357,7 @@
     }
 
     function acceptsTouch(target) {
-        if (app.guide.dialog.open || mapOverlay.classList.contains('active')) return false;
+        if (app.guide.dialog.open || mapOverlay.open) return false;
         return levelActive ? target === canvas : !target.closest('button');
     }
     document.addEventListener('touchstart', (e) => {
@@ -2287,7 +2404,7 @@
     });
 
     app.input = {
-        move,
+        resetHistory, preview, directions, move,
         handleSwipe
     };
 })();
